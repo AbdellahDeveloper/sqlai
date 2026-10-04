@@ -1,0 +1,29 @@
+# Maven
+target/
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# Idea
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# VS Code
+.vscode/
+
+# Local GitIgnore
+.gitignore.local
+
+# Enviroment Variables
+*.local
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
