@@ -3,6 +3,14 @@
 ## Le concept
 Une application de desktop qui permet d'écrire, exécuter et comprendre des requêtes de base de données, avec un assistant IA (Agentic Harness) intégré qui aide à les créer et à les manipuler sécurisément.
 
+
+# Methode de Travail
+- Always pull before starting work
+- Create branch for any feature
+- Start working on the feature
+- Commit & Push to the branch
+- When finished, don't merge to the main branch! just create a pull request & i will review it and merge it
+
 ## Choix Technique
 
 ### UI
