@@ -99,3 +99,39 @@ Une application de desktop qui permet d'écrire, exécuter et comprendre des req
 - Top Bar of Icons for creating new row / new column, etc.
 
 ### Full Agentic Harness Sidebar with LangChain4j
+
+---
+
+## Test Database (Docker)
+
+A ready-to-use MySQL database container is configured with sample tables (`departments`, `employees`, `customers`, `orders`, `order_items`), foreign keys, indexes, and seed data for testing the application.
+
+### Connection Credentials
+
+| Property | Value |
+|---|---|
+| **DB Type** | `MySQL` |
+| **Hostname** | `localhost` |
+| **Port** | `3306` |
+| **Database** | `sqlai_db` |
+| **Username** | `sqlai` *(or `root`)* |
+| **Password** | `sqlai` *(or `rootpassword` for root)* |
+| **Connection URL** | `mysql://localhost:3306/sqlai_db` |
+
+### How to Run
+
+- **Start the database** (in the background):
+  ```bash
+  docker compose up -d
+  ```
+
+- **Stop the database**:
+  ```bash
+  docker compose down
+  ```
+
+- **Reset database & re-seed data**:
+  ```bash
+  docker compose down -v
+  docker compose up -d
+  ```
