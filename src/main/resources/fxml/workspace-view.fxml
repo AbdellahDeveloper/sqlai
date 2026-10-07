@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.CheckMenuItem?>
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.BorderPane?>
+
+<BorderPane prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.sqlai.core.ui.controllers.WorkspaceController">
+	<top>
+		<MenuBar>
+			<menus>
+				<Menu text="File" />
+				<Menu text="Window">
+					<items>
+							<CheckMenuItem fx:id="navigatorTabMenuItem" selected="true" text="Navigator" />
+							<CheckMenuItem fx:id="tableViewTabMenuItem" selected="true" text="Table View" />
+							<CheckMenuItem fx:id="sqlEditorTabMenuItem" selected="true" text="SQL Editor" />
+							<CheckMenuItem fx:id="aiAssistantTabMenuItem" selected="true" text="AI Assistant" />
+							<CheckMenuItem fx:id="terminalTabMenuItem" selected="true" text="Terminal" />
+							<CheckMenuItem fx:id="logTabMenuItem" selected="true" text="Log" />
+					</items>
+				</Menu>
+			</menus>
+		</MenuBar>
+	</top>
+
+	<center>
+		<SplitPane fx:id="rootSplitPane" dividerPositions="0.76" orientation="VERTICAL">
+			<items>
+				<SplitPane fx:id="topSplitPane" dividerPositions="0.18, 0.64">
+					<items>
+						<TabPane fx:id="navigatorPane" tabClosingPolicy="UNAVAILABLE" prefWidth="220.0">
+							<tabs>
+								<Tab fx:id="navigatorTab" closable="false" text="Navigator">
+									<content>
+										<AnchorPane />
+									</content>
+								</Tab>
+							</tabs>
+						</TabPane>
+
+						<TabPane fx:id="editorPane" tabClosingPolicy="UNAVAILABLE" prefWidth="520.0">
+							<tabs>
+								<Tab fx:id="tableViewTab" text="Table View">
+									<content>
+										<AnchorPane />
+									</content>
+								</Tab>
+								<Tab fx:id="sqlEditorTab" text="SQL Editor">
+									<content>
+										<AnchorPane />
+									</content>
+								</Tab>
+							</tabs>
+						</TabPane>
+
+						<TabPane fx:id="aiAssistantPane" tabClosingPolicy="UNAVAILABLE" prefWidth="220.0">
+							<tabs>
+								<Tab fx:id="aiAssistantTab" closable="false" text="AI Assistant">
+									<content>
+										<AnchorPane />
+									</content>
+								</Tab>
+							</tabs>
+						</TabPane>
+					</items>
+				</SplitPane>
+
+				<TabPane fx:id="bottomPane" prefHeight="180.0" tabClosingPolicy="UNAVAILABLE">
+					<tabs>
+						<Tab fx:id="terminalTab" closable="false" text="Terminal">
+							<content>
+								<AnchorPane />
+							</content>
+						</Tab>
+						<Tab fx:id="logTab" closable="false" text="Log">
+							<content>
+								<AnchorPane />
+							</content>
+						</Tab>
+					</tabs>
+				</TabPane>
+			</items>
+		</SplitPane>
+	</center>
+</BorderPane>
