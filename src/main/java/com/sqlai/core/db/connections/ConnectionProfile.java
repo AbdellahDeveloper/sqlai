@@ -1,4 +1,4 @@
-package com.isoi.sqlstudio.db;
+package main/java/com/sqlai/core/db/connections;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -16,6 +16,6 @@ public record ConnectionProfile(String host, String port, String database, Strin
 
     @Override
     public String toString() {
-        return "From ConnectionProfile: [ Host - " + host + "; Port - " + port + "; Database - " + database +"; Username - " + username + "; Password - ********]";
+        return "[ Host - " + host + "; Port - " + port + "; Database - " + database +"; Username - " + username + "; Password - ********]";
     }
 }
