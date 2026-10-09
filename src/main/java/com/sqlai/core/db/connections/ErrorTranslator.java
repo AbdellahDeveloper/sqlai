@@ -1,50 +1,38 @@
-package com.isoi.sqlstudio.db;
+package main.java.com.sqlai.core.db.connections;
 
 import java.sql.SQLException;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class ErrorTranslator {
-
     private ErrorTranslator() { }
 
+    private static final Map<String, String> DB_ERRORS = new HashMap<>(Map.of(
+            "1049", "La base demandée n'existe pas",
+            "1146", "Table introuvable",
+            "1142", "Droit Refusé : Ce compte n'a pas le droit d'exécuter cette opération",
+            "08", "Impossible de joindre le serveur. Vérifie qu'il est démarré, ainsi que l'adresse et le port",
+            "28", "Utilisateur ou mot de passe incorrect.",
+            "23", "Une contrainte est violée (doublon ou référence manquante).",
+            "42", "Erreur de syntaxe SQL ou droit insuffisant : "
+    ));
+
+    private static String processSQLState(String SQLState) {
+        if (SQLState == null) return "";
+        return SQLState.substring(0, 2);
+    }
+
     public static String expliquer(SQLException e) {
+        String errorCode = Integer.toString(e.getErrorCode());
+        String sqlState = processSQLState(e.getSQLState());
+        String msg = e.getMessage();
 
-        String msg = "";
-        switch (e.getErrorCode()) {
-            case 1049:
-                msg = "From ErrorTranslator - La base demandée n'existe pas!";
-                break;
-            case 1146:
-                msg = "From ErrorTranslator - Table introuvable!";
-                break;
-            case 1142:
-                msg = "From ErrorTranslator - Droit Refusé : Ce compte n'a pas le droit d'exécuter cette opération!";
-                break;
+        if (DB_ERRORS.containsKey(errorCode)) {
+            return DB_ERRORS.get(errorCode);
+        } else if (!sqlState.equals("42") && DB_ERRORS.containsKey(sqlState)) {
+            return DB_ERRORS.get(sqlState);
+        } else {
+            return DB_ERRORS.get("42") + msg;
         }
-
-        if (!msg.isEmpty()) return msg;
-
-        String sqlState = e.getSQLState();
-
-        if (sqlState.length() < 2) return "From ErrorTranslator - Error SQL :" + e.getMessage();
-
-        switch (e.getSQLState().substring(0, 2)) {
-            case "08":
-                msg = "From ErrorTranslator - Impossible de joindre le serveur. Vérifie qu'il est démarré, ainsi que l'adresse et le port.";
-                break;
-            case "28":
-                msg = "From ErrorTranslator - Utilisateur ou mot de passe incorrect.";
-                break;
-            case "23":
-                msg = "From ErrorTranslator - Une contrainte est violée (doublon ou référence manquante).";
-                break;
-            case "42":
-                msg = "From ErrorTranslator - Erreur de syntaxe SQL ou droit insuffisant : " + e.getMessage();
-                break;
-            default:
-                msg = "Cas magique: merci de signaler ce cas afin de pouvoir le résoudre";
-                break;
-        }
-
-        return msg;
     }
 }
