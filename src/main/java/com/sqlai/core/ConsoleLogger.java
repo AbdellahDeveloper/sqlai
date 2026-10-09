@@ -1,4 +1,4 @@
-package com.isoi.sqlstudio.logger;
+package main.java.com.sqlai.core
 
 public class ConsoleLogger implements Logger {
 
