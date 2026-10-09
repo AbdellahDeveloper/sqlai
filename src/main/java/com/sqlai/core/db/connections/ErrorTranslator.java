@@ -5,7 +5,7 @@ import java.util.Map;
 
 public final class ErrorTranslator {
 
-    private static final Map<Integer, String> CODES_MYSQL = Map.of(
+    private static final Map<Integer, String> MYSQL_CODES = Map.of(
             1049, "La base demandée n'existe pas.",
             1146, "Table introuvable.",
             1142, "Droit refusé : ce compte n'a pas la permission d'exécuter cette opération."
@@ -20,20 +20,20 @@ public final class ErrorTranslator {
 
     private ErrorTranslator() { }
 
-    public static String expliquer(SQLException e) {
-        String parCode = CODES_MYSQL.get(e.getErrorCode());
-        if (parCode != null) return parCode;
+    public static String explain(SQLException e) {
+        String perCode = MYSQL_CODES.get(e.getErrorCode());
+        if (perCode != null) return perCode;
 
-        String classe = classeSqlState(e.getSQLState());
-        String parClasse = CLASSES_SQLSTATE.get(classe);
-        if (parClasse != null) {
-            return classe.equals("42") ? parClasse + " " + e.getMessage() : parClasse;
+        String classSql = classSqlState(e.getSQLState());
+        String perClass = SQLSTATE_CLASSES.get(classSql);
+        if (perClass != null) {
+            return classSql.equals("42") ? perClass + " " + e.getMessage() : perClass;
         }
 
         return "Erreur SQL : " + e.getMessage();
     }
 
-    private static String classeSqlState(String sqlState) {
+    private static String classSqlState(String sqlState) {
         return (sqlState == null || sqlState.length() < 2) ? "" : sqlState.substring(0, 2);
     }
 }
