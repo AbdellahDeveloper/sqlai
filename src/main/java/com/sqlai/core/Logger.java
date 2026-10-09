@@ -1,4 +1,4 @@
-package com.isoi.sqlstudio.logger;
+package main.java.com.sqlai.core
 
 public interface Logger {
     public static void info(String source, String prefix, Object obj) {};
