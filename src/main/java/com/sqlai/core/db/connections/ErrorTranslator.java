@@ -11,7 +11,7 @@ public final class ErrorTranslator {
             1142, "Droit refusé : ce compte n'a pas la permission d'exécuter cette opération."
     );
     
-    private static final Map<String, String> CLASSES_SQLSTATE = Map.of(
+    private static final Map<String, String> SQLSTATE_CLASSES = Map.of(
             "08", "Impossible de joindre le serveur. Vérifie qu'il est démarré, ainsi que l'adresse et le port.",
             "28", "Utilisateur ou mot de passe incorrect.",
             "23", "Une contrainte est violée (doublon ou référence manquante).",
