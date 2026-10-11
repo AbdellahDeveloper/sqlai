@@ -39,11 +39,11 @@
             <ColumnConstraints hgrow="ALWAYS"/>
         </columnConstraints>
 
-        <Label text="DB Type:" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <Label text="DB Type" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
         <ComboBox fx:id="dbTypeComboBox" maxWidth="1.7976931348623157E308"
                   GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
-        <Label text="Connect by:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <Label text="Connect by" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
         <HBox spacing="16.0" alignment="CENTER_LEFT" GridPane.rowIndex="1" GridPane.columnIndex="1">
             <fx:define>
                 <ToggleGroup fx:id="connectByGroup"/>
@@ -52,22 +52,22 @@
             <RadioButton fx:id="urlRadio" text="Connection String" toggleGroup="$connectByGroup"/>
         </HBox>
 
-        <Label text="Connection String:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <Label text="Connection String" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
         <TextField fx:id="connectionStringField" promptText="jdbc:mysql://localhost:3306/"
                    disable="true" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-        <Label text="Server Host:" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+        <Label text="Server Host" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
         <HBox spacing="8.0" alignment="CENTER_LEFT" GridPane.rowIndex="3" GridPane.columnIndex="1">
             <TextField fx:id="hostField" promptText="localhost" text="localhost" HBox.hgrow="ALWAYS"/>
-            <Label text="Port:"/>
+            <Label text="Port"/>
             <TextField fx:id="portField" promptText="3306" text="3306" prefWidth="75.0"/>
         </HBox>
 
-        <Label text="Username:" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+        <Label text="Username" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
         <TextField fx:id="usernameField" promptText="root" text="root"
                    GridPane.rowIndex="4" GridPane.columnIndex="1"/>
 
-        <Label text="Password:" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+        <Label text="Password" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
         <HBox spacing="10.0" alignment="CENTER_LEFT" GridPane.rowIndex="5" GridPane.columnIndex="1">
             <PasswordField fx:id="passwordField" promptText="Password" HBox.hgrow="ALWAYS"/>
             <CheckBox fx:id="noPasswordCheckBox" text="No password"/>
