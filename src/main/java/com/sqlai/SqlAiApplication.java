@@ -1,7 +1,28 @@
 package com.sqlai;
 
-public class SqlAiApplication {
-    public static void main(String[] args) {
+import java.io.IOException;
 
+import com.sqlai.core.ui.constants.UiConstants;
+
+import javafx.application.Application;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+
+public class SqlAiApplication extends Application {
+    @Override
+    public void start(Stage stage) throws IOException {
+        Parent root = FXMLLoader.load(getClass().getResource("/fxml/connection-view.fxml"));
+        Scene scene = new Scene(root, UiConstants.DEFAULT_SCENE_WIDTH, UiConstants.DEFAULT_SCENE_HEIGHT);
+
+        stage.setTitle(UiConstants.APP_TITLE);
+        stage.setScene(scene);
+        stage.show();
     }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+    
 }
