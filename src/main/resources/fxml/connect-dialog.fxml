@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox prefWidth="500.0" spacing="12.0"
+      xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sqlai.core.ui.controllers.ConnectDialogController">
+
+    <padding>
+        <Insets top="16.0" right="20.0" bottom="16.0" left="20.0"/>
+    </padding>
+
+    <HBox alignment="CENTER_LEFT" spacing="10.0">
+        <VBox spacing="2.0">
+            <Label text="Connect to Database" style="-fx-font-size: 15px; -fx-font-weight: bold;"/>
+            <Label text="Select database type and configure connection parameters."/>
+        </VBox>
+    </HBox>
+
+    <Separator/>
+
+    <GridPane vgap="10.0" hgap="10.0">
+        <columnConstraints>
+            <ColumnConstraints minWidth="120.0" prefWidth="120.0"/>
+            <ColumnConstraints hgrow="ALWAYS"/>
+        </columnConstraints>
+
+        <Label text="DB Type" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <ComboBox fx:id="dbTypeComboBox" maxWidth="1.7976931348623157E308"
+                  GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+        <Label text="Connect by" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <HBox spacing="16.0" alignment="CENTER_LEFT" GridPane.rowIndex="1" GridPane.columnIndex="1">
+            <fx:define>
+                <ToggleGroup fx:id="connectByGroup"/>
+            </fx:define>
+            <RadioButton fx:id="hostRadio" text="Host" selected="true" toggleGroup="$connectByGroup"/>
+            <RadioButton fx:id="urlRadio" text="Connection String" toggleGroup="$connectByGroup"/>
+        </HBox>
+
+        <Label text="Connection String" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+        <TextField fx:id="connectionStringField" promptText="jdbc:mysql://localhost:3306/"
+                   disable="true" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+        <Label text="Server Host" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+        <HBox spacing="8.0" alignment="CENTER_LEFT" GridPane.rowIndex="3" GridPane.columnIndex="1">
+            <TextField fx:id="hostField" promptText="localhost" text="localhost" HBox.hgrow="ALWAYS"/>
+            <Label text="Port"/>
+            <TextField fx:id="portField" promptText="3306" text="3306" prefWidth="75.0"/>
+        </HBox>
+
+        <Label text="Username" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+        <TextField fx:id="usernameField" promptText="root" text="root"
+                   GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+        <Label text="Password" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+        <HBox spacing="10.0" alignment="CENTER_LEFT" GridPane.rowIndex="5" GridPane.columnIndex="1">
+            <PasswordField fx:id="passwordField" promptText="Password" HBox.hgrow="ALWAYS"/>
+            <CheckBox fx:id="noPasswordCheckBox" text="No password"/>
+        </HBox>
+    </GridPane>
+
+    <Separator/>
+
+    <HBox alignment="CENTER_RIGHT" spacing="8.0">
+        <Button fx:id="testBtn" text="Test Connection" onAction="#handleTestConnection"/>
+        <HBox HBox.hgrow="ALWAYS"/>
+        <Button fx:id="cancelBtn" text="Cancel" onAction="#handleCancel" cancelButton="true"/>
+        <Button fx:id="submitBtn" text="Submit" onAction="#handleSubmit" defaultButton="true"/>
+    </HBox>
+
+</VBox>
