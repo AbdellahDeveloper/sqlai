@@ -1,4 +1,4 @@
-package com.sqlai.core.ui.controllers;
+package com.sqlai.core.ui.components.connection;
 
 import java.io.IOException;
 

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.sqlai.core.ui.components.connection.ProjectCardController;
 import com.sqlai.core.ui.constants.UiConstants;
 
 import javafx.event.ActionEvent;

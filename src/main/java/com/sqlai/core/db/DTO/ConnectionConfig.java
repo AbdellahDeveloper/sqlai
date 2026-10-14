@@ -17,10 +17,17 @@ public class ConnectionConfig {
         this.username = username;
         this.hasPassword = hasPassword;
         this.password = password;
+        this.connectionString = null;
     }
 
     public ConnectionConfig(String connectionString) {
-        this.connectionString=connectionString;
+        this.host = null;
+        this.port = 0;
+        this.database = null;
+        this.username = null;
+        this.hasPassword = false;
+        this.password = null;
+        this.connectionString = connectionString;
     }
 
     public String getHost() {
