@@ -1,14 +1,11 @@
 package com.sqlai.core.ui.controllers;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.sqlai.core.ui.constants.UiConstants;
 
-import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -160,41 +157,7 @@ public class ConnectDialogController {
 
     @FXML
     private void handleTestConnection(ActionEvent event) {
-        ResolvedHostPort resolved = getResolvedHostPort();
-        if (resolved == null) {
-            return;
-        }
-
-        if (testBtn != null) {
-            testBtn.setDisable(true);
-        }
-
-        new Thread(() -> {
-            boolean reachable = false;
-            String errorMsg = null;
-            try (Socket socket = new Socket()) {
-                socket.connect(new InetSocketAddress(resolved.host, resolved.port), 2500);
-                reachable = true;
-            } catch (Exception ex) {
-                errorMsg = ex.getMessage() != null ? ex.getMessage() : "Connection refused";
-            }
-
-            final boolean success = reachable;
-            final String finalErrorMsg = errorMsg;
-
-            Platform.runLater(() -> {
-                if (testBtn != null) {
-                    testBtn.setDisable(false);
-                }
-                if (success) {
-                    showAlert(AlertType.INFORMATION, "Connection Test", "Connection Successful",
-                            "Connected to " + resolved.host + ":" + resolved.port);
-                } else {
-                    showAlert(AlertType.ERROR, "Connection Test", "Connection Failed",
-                            "Connection refused: " + finalErrorMsg);
-                }
-            });
-        }).start();
+        // UI-only placeholder: database connectivity logic to be handled by backend/service layer
     }
 
     @FXML
