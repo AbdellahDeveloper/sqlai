@@ -1,4 +1,4 @@
-package main.java.com.sqlai.core
+package com.sqlai.core
 
 public class ConsoleLogger implements Logger {
 
