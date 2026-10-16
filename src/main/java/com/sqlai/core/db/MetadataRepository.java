@@ -1,8 +1,8 @@
-package main.java.com.sqlai.core.db;
+package com.sqlai.core.db;
 
-import main.java.com.sqlai.core.model.ColumnInfo;
-import main.java.com.sqlai.core.model.ForeignKeyInfo;
-import main.java.com.sqlai.core.model.TableInfo;
+import com.sqlai.core.model.ColumnInfo;
+import com.sqlai.core.model.ForeignKeyInfo;
+import com.sqlai.core.model.TableInfo;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
