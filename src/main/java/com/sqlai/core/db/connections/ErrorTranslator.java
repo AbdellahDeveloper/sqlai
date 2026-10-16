@@ -1,4 +1,4 @@
-package main.java.com.sqlai.core.db.connections
+package com.sqlai.core.db.connections
 
 import java.sql.SQLException;
 import java.util.Map;
