@@ -1,4 +1,4 @@
-package main.java.com.sqlai.core
+package com.sqlai.core
 
 public interface Logger {
     public static void info(String source, String prefix, Object obj) {};
