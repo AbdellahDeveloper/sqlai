@@ -1,4 +1,4 @@
-package com.isoi.sqlstudio.messages;
+package com.sqlai.core.messages;
 
 public interface UserMessages {
     void info(String text);
