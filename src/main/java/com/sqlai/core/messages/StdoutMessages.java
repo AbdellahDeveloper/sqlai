@@ -1,4 +1,4 @@
-package com.isoi.sqlstudio.messages;
+package com.sqlai.core.messages;
 
 public class StdoutMessages implements UserMessages {
 
