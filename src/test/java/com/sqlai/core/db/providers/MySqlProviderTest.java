@@ -1,0 +1,116 @@
+package com.sqlai.core.db.providers;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.sql.Connection;
+import java.sql.SQLException;
+
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.sqlai.core.db.dto.ConnectionConfig;
+import com.sqlai.core.db.provider.MySqlProvider;
+
+class MySqlProviderTest {
+
+    private static final String HOST = "localhost";
+    private static final int PORT = 3306;
+    private static final String DATABASE = "sqlai_db";
+    private static final String USERNAME = "sqlai";
+    private static final String PASSWORD = "sqlai";
+
+    private MySqlProvider provider;
+
+    @BeforeEach
+    void setUp() {
+        provider = new MySqlProvider();
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider getId")
+    void testGetId() {
+        assertEquals("mysql", provider.getId());
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider getDisplayName")
+    void testGetDisplayName() {
+        assertEquals("MySQL", provider.getDisplayName());
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider getDefaultPort")
+    void testGetDefaultPort() {
+        assertEquals(3306, provider.getDefaultPort());
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider getDefaultUsername")
+    void testGetDefaultUsername() {
+        assertEquals("root", provider.getDefaultUsername());
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider getConnectionStringTemplate")
+    void testGetConnectionStringTemplate() {
+        String template = provider.getConnectionStringTemplate();
+        assertNotNull(template);
+        assertTrue(template.contains("{host}"));
+        assertTrue(template.contains("{port}"));
+        assertTrue(template.contains("{database}"));
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider createConnection with host and port parameters")
+    void testCreateConnectionWithParameters() throws SQLException {
+        ensureDatabaseReachable();
+
+        ConnectionConfig config = new ConnectionConfig(HOST, PORT, DATABASE, USERNAME, true, PASSWORD);
+        try (Connection connection = provider.createConnection(config)) {
+            assertNotNull(connection, "Connection should not be null");
+            assertFalse(connection.isClosed(), "Connection should be open");
+            assertTrue(connection.isValid(2), "Connection should be valid");
+        }
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider createConnection with connection string")
+    void testCreateConnectionWithConnectionString() throws SQLException {
+        ensureDatabaseReachable();
+
+        String connectionUrl = "jdbc:mysql://" + USERNAME + ":" + PASSWORD + "@" + HOST + ":" + PORT + "/" + DATABASE;
+        ConnectionConfig config = new ConnectionConfig(connectionUrl);
+        try (Connection connection = provider.createConnection(config)) {
+            assertNotNull(connection, "Connection should not be null");
+            assertFalse(connection.isClosed(), "Connection should be open");
+        }
+    }
+
+    private void ensureDatabaseReachable() {
+        boolean reachable = isPortReachable(HOST, PORT);
+        if (!reachable) {
+            System.out.println("================================================================================");
+            System.out.println("[NOTICE] No MySQL database existing on port " + PORT + "!");
+            System.out.println("Please run: docker compose -d up!");
+            System.out.println("================================================================================");
+        }
+        Assumptions.assumeTrue(reachable, "No database existing on port " + PORT + ". Please run: docker compose -d up!");
+    }
+
+    private boolean isPortReachable(String host, int port) {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, port), 1000);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+}

@@ -2,6 +2,13 @@ package com.sqlai.core.ui.controllers;
 
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.DatabaseRegistry;
+import com.sqlai.core.db.dto.ConnectionConfig;
+import com.sqlai.core.project.model.Project;
+import com.sqlai.core.project.service.DefaultProjectService;
+import com.sqlai.core.ui.services.AlertNotificationService;
+import com.sqlai.core.ui.services.NotificationType;
+
+import javafx.concurrent.Task;
 
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -16,6 +23,9 @@ import javafx.stage.Stage;
 import javafx.util.StringConverter;
 
 public class ConnectDialogController {
+
+    @FXML
+    private TextField projectNameField;
 
     @FXML
     private ComboBox<DatabaseProvider> dbTypeComboBox;
@@ -125,11 +135,157 @@ public class ConnectDialogController {
     }
 
     @FXML
-    private void handleTestConnection(ActionEvent event) {}
+    private void handleTestConnection(ActionEvent event) {
+        DatabaseProvider provider = dbTypeComboBox != null ? dbTypeComboBox.getValue() : null;
+        if (provider == null) {
+            AlertNotificationService.getInstance().show(NotificationType.WARNING, "Please select a database provider.");
+            return;
+        }
+
+        ConnectionConfig config = buildConnectionConfig();
+        if (config == null) return;
+
+        setBusy(true);
+
+        Task<Boolean> testTask = new Task<>() {
+            @Override
+            protected Boolean call() {
+                return provider.testConnection(config);
+            }
+        };
+
+        testTask.setOnSucceeded(e -> setBusy(false));
+        testTask.setOnFailed(e -> {
+            setBusy(false);
+            Throwable ex = testTask.getException();
+            AlertNotificationService.getInstance().show(
+                NotificationType.ERROR,
+                "An unexpected error occurred while testing connection: " + (ex != null ? ex.getMessage() : "Unknown error"),
+                ex
+            );
+        });
+
+        Thread thread = new Thread(testTask, "db-test-connection-thread");
+        thread.setDaemon(true);
+        thread.start();
+    }
 
     @FXML
     private void handleSubmit(ActionEvent event) {
-        closeDialog();
+        DatabaseProvider provider = dbTypeComboBox != null ? dbTypeComboBox.getValue() : null;
+        if (provider == null) {
+            AlertNotificationService.getInstance().show(NotificationType.WARNING, "Please select a database provider.");
+            return;
+        }
+
+        ConnectionConfig config = buildConnectionConfig();
+        if (config == null) return;
+
+        String rawName = projectNameField != null ? projectNameField.getText().trim() : "";
+        if (rawName.isEmpty()) {
+            rawName = provider.getDisplayName() + " Project";
+        }
+
+        if (DefaultProjectService.getInstance().projectExists(rawName)) {
+            AlertNotificationService.getInstance().show(
+                NotificationType.WARNING,
+                "A project named '" + rawName + "' already exists. Please choose a unique name."
+            );
+            return;
+        }
+
+        final String finalProjectName = rawName;
+        setBusy(true);
+
+        Task<Boolean> submitTask = new Task<>() {
+            @Override
+            protected Boolean call() {
+                return provider.testConnection(config);
+            }
+        };
+
+        submitTask.setOnSucceeded(e -> {
+            setBusy(false);
+            Boolean success = submitTask.getValue();
+            if (Boolean.TRUE.equals(success)) {
+                try {
+                    Project project = DefaultProjectService.getInstance().createProject(
+                        finalProjectName,
+                        provider.getDisplayName(),
+                        config
+                    );
+                    if (parentController != null) {
+                        parentController.addCard(project);
+                    }
+                    closeDialog();
+                } catch (Exception ex) {
+                    AlertNotificationService.getInstance().show(
+                        NotificationType.ERROR,
+                        "Failed to save project: " + ex.getMessage(),
+                        ex
+                    );
+                }
+            }
+        });
+
+        submitTask.setOnFailed(e -> {
+            setBusy(false);
+            Throwable ex = submitTask.getException();
+            AlertNotificationService.getInstance().show(
+                NotificationType.ERROR,
+                "Failed to establish connection: " + (ex != null ? ex.getMessage() : "Unknown error"),
+                ex
+            );
+        });
+
+        Thread thread = new Thread(submitTask, "db-submit-thread");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private ConnectionConfig buildConnectionConfig() {
+        boolean isUrl = urlRadio != null && urlRadio.isSelected();
+        if (isUrl) {
+            String url = connectionStringField != null ? connectionStringField.getText().trim() : "";
+            if (url.isEmpty()) {
+                AlertNotificationService.getInstance().show(NotificationType.WARNING, "Please provide a valid connection string.");
+                return null;
+            }
+            return new ConnectionConfig(url);
+        } else {
+            String host = (hostField != null && !hostField.getText().trim().isEmpty())
+                    ? hostField.getText().trim()
+                    : "localhost";
+
+            int port;
+            try {
+                port = (portField != null && !portField.getText().trim().isEmpty())
+                        ? Integer.parseInt(portField.getText().trim())
+                        : (dbTypeComboBox != null && dbTypeComboBox.getValue() != null ? dbTypeComboBox.getValue().getDefaultPort() : 3306);
+            } catch (NumberFormatException e) {
+                AlertNotificationService.getInstance().show(NotificationType.WARNING, "Port must be a valid numeric value.");
+                return null;
+            }
+
+            String username = usernameField != null ? usernameField.getText().trim() : "";
+            boolean isNoPassword = noPasswordCheckBox != null && noPasswordCheckBox.isSelected();
+            String password = (isNoPassword || passwordField == null) ? "" : passwordField.getText();
+
+            return new ConnectionConfig(host, port, "", username, !isNoPassword, password);
+        }
+    }
+
+    private void setBusy(boolean busy) {
+        if (testBtn != null) {
+            testBtn.setDisable(busy);
+            testBtn.setText(busy ? "Connecting..." : "Test Connection");
+        }
+        if (submitBtn != null) {
+            submitBtn.setDisable(busy);
+        }
+        if (cancelBtn != null) {
+            cancelBtn.setDisable(busy);
+        }
     }
 
     @FXML

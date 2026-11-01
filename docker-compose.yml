@@ -19,6 +19,21 @@ services:
       timeout: 5s
       retries: 5
 
+  postgres:
+    image: postgres:16-alpine
+    container_name: sqlai-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: sqlai_db
+      POSTGRES_USER: sqlai
+      POSTGRES_PASSWORD: sqlai
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
 volumes:
   mysql_data:
+    driver: local
+  postgres_data:
     driver: local
