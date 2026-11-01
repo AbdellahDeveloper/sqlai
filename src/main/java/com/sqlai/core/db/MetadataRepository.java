@@ -1,8 +1,6 @@
 package com.sqlai.core.db;
 
-import com.sqlai.core.model.ColumnInfo;
-import com.sqlai.core.model.ForeignKeyInfo;
-import com.sqlai.core.model.TableInfo;
+import com.sqlai.core.db.model.*;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -11,15 +9,70 @@ import java.sql.SQLException;
 import java.util.*;
 
 public class MetadataRepository {
-    private final Connection conn;
-    private static final Set<String> SYSTEM_DATABASES = Set.of("sys", "mysql", "information_schema", "performance_schema"); // MYSQL uniquement
+
+    private static final Set<String> DEFAULT_SYSTEM_DATABASES = Set.of(
+            "sys",
+            "mysql",
+            "information_schema",
+            "performance_schema",
+            "template0",
+            "template1"
+    );
+
+    protected final Connection conn;
+    protected final Set<String> systemDatabases;
+    protected final Set<String> systemSchemas;
 
     public MetadataRepository(Connection conn) {
-        this.conn = conn;
+        this(conn, DEFAULT_SYSTEM_DATABASES, Collections.emptySet());
     }
 
-    private DatabaseMetaData meta() throws SQLException {
+    public MetadataRepository(Connection conn, Set<String> systemDatabases) {
+        this(conn, systemDatabases, Collections.emptySet());
+    }
+
+    public MetadataRepository(Connection conn, Set<String> systemDatabases, Set<String> systemSchemas) {
+        this.conn = Objects.requireNonNull(conn, "conn cannot be null");
+        this.systemDatabases = systemDatabases != null
+                ? new HashSet<>(systemDatabases)
+                : Collections.emptySet();
+        this.systemSchemas = systemSchemas != null
+                ? new HashSet<>(systemSchemas)
+                : Collections.emptySet();
+    }
+
+    public Connection getConnection() {
+        return conn;
+    }
+
+    protected DatabaseMetaData meta() throws SQLException {
         return conn.getMetaData();
+    }
+
+    public Set<String> getSystemDatabases() {
+        return Collections.unmodifiableSet(systemDatabases);
+    }
+
+    public Set<String> getSystemSchemas() {
+        return Collections.unmodifiableSet(systemSchemas);
+    }
+
+    public boolean isSystemDatabase(String name) {
+        if (name == null) return false;
+        return systemDatabases.stream().anyMatch(s -> s.equalsIgnoreCase(name));
+    }
+
+    public boolean isSystemSchema(String name) {
+        if (name == null) return false;
+        return systemSchemas.stream().anyMatch(s -> s.equalsIgnoreCase(name));
+    }
+
+    public String getDatabaseProductName() throws SQLException {
+        return meta().getDatabaseProductName();
+    }
+
+    public String getDatabaseProductVersion() throws SQLException {
+        return meta().getDatabaseProductVersion();
     }
 
     public List<String> listDatabases(boolean includeSystems) throws SQLException {
@@ -27,92 +80,325 @@ public class MetadataRepository {
         List<String> databases = new ArrayList<>();
 
         try (ResultSet databasesSet = dbMeta.getCatalogs()) {
-
             while (databasesSet.next()) {
                 String databaseName = databasesSet.getString("TABLE_CAT");
-                if (!includeSystems && SYSTEM_DATABASES.contains(databaseName))
+                if (databaseName == null) continue;
+                if (!includeSystems && isSystemDatabase(databaseName)) {
                     continue;
-
+                }
                 databases.add(databaseName);
+            }
+        }
+
+        if (databases.isEmpty()) {
+            String current = null;
+            try {
+                current = conn.getCatalog();
+            } catch (SQLException ignored) {
+            }
+            if (current != null && !current.isBlank()) {
+                if (includeSystems || !isSystemDatabase(current)) {
+                    databases.add(current);
+                }
             }
         }
 
         databases.sort(String.CASE_INSENSITIVE_ORDER);
         return databases;
-
     }
 
-    public List<TableInfo> listTables(String database) throws SQLException {
-        Objects.requireNonNull(database, "database");
+    public List<String> listSchemas(boolean includeSystems) throws SQLException {
+        return listSchemas(null, includeSystems);
+    }
+
+    public List<String> listSchemas(String database, boolean includeSystems) throws SQLException {
         DatabaseMetaData dbMeta = meta();
-        List<TableInfo> tables = new ArrayList<>();
+        List<String> schemas = new ArrayList<>();
 
-        try (ResultSet rs = dbMeta.getTables(database, null, "%", new String[] {"TABLE", "VIEW"})) {
-
+        try (ResultSet rs = (database != null) ? dbMeta.getSchemas(database, null) : dbMeta.getSchemas()) {
             while (rs.next()) {
-                tables.add(new TableInfo(rs.getString("TABLE_NAME"), rs.getString("TABLE_TYPE")));
+                String schemaName = rs.getString("TABLE_SCHEM");
+                if (schemaName == null) continue;
+                if (!includeSystems && isSystemSchema(schemaName)) {
+                    continue;
+                }
+                schemas.add(schemaName);
+            }
+        } catch (SQLException e) {
+            try (ResultSet rs = dbMeta.getSchemas()) {
+                while (rs.next()) {
+                    String schemaName = rs.getString("TABLE_SCHEM");
+                    if (schemaName == null) continue;
+                    if (!includeSystems && isSystemSchema(schemaName)) {
+                        continue;
+                    }
+                    schemas.add(schemaName);
+                }
             }
         }
 
+        schemas.sort(String.CASE_INSENSITIVE_ORDER);
+        return schemas;
+    }
+
+    public List<Table> listTables() throws SQLException {
+        String currentCatalog = null;
+        try {
+            currentCatalog = conn.getCatalog();
+        } catch (SQLException ignored) {
+        }
+        return listTables(currentCatalog != null ? currentCatalog : "", null, new String[] {"TABLE", "VIEW"});
+    }
+
+    public List<Table> listTables(String database) throws SQLException {
+        Objects.requireNonNull(database, "database");
+        return listTables(database, null, new String[] {"TABLE", "VIEW"});
+    }
+
+    public List<Table> listTables(String database, String schema) throws SQLException {
+        return listTables(database, schema, new String[] {"TABLE", "VIEW"});
+    }
+
+    public List<Table> listTables(String database, String schema, String[] types) throws SQLException {
+        DatabaseMetaData dbMeta = meta();
+        List<Table> tables = new ArrayList<>();
+
+        try (ResultSet rs = dbMeta.getTables(database, schema, "%", types != null ? types : new String[] {"TABLE", "VIEW"})) {
+            while (rs.next()) {
+                String tableSchem = rs.getString("TABLE_SCHEM");
+                if (schema == null && isSystemSchema(tableSchem)) {
+                    continue;
+                }
+                tables.add(new Table(rs.getString("TABLE_NAME"), rs.getString("TABLE_TYPE")));
+            }
+        }
+
+        tables.sort(Comparator.comparing(Table::name, String.CASE_INSENSITIVE_ORDER));
         return tables;
     }
 
-    private static String escapePattern(String value, String escape) {
+    public List<Table> listViews(String database) throws SQLException {
+        return listTables(database, null, new String[] {"VIEW"});
+    }
+
+    public List<Table> listViews(String database, String schema) throws SQLException {
+        return listTables(database, schema, new String[] {"VIEW"});
+    }
+
+    public boolean tableExists(String database, String table) throws SQLException {
+        return tableExists(database, null, table);
+    }
+
+    public boolean tableExists(String database, String schema, String table) throws SQLException {
+        if (table == null) return false;
+        DatabaseMetaData dbMeta = meta();
+        String escape = dbMeta.getSearchStringEscape();
+        String pattern = escapePattern(table, escape);
+        try (ResultSet rs = dbMeta.getTables(database, schema, pattern, null)) {
+            while (rs.next()) {
+                String tableName = rs.getString("TABLE_NAME");
+                if (table.equalsIgnoreCase(tableName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public boolean databaseExists(String database) throws SQLException {
+        if (database == null) return false;
+        List<String> dbs = listDatabases(true);
+        return dbs.stream().anyMatch(d -> d.equalsIgnoreCase(database));
+    }
+
+    protected static String escapePattern(String value, String escape) {
+        if (value == null) return null;
+        if (escape == null || escape.isEmpty()) return value;
         return value.replace(escape, escape + escape)
                 .replace("_", escape + "_")
                 .replace("%", escape + "%");
     }
 
-    public List<ColumnInfo> listColumns(String database, String table) throws SQLException {
+    public List<PrimaryKey> listPrimaryKeys(String database, String table) throws SQLException {
+        return listPrimaryKeys(database, null, table);
+    }
+
+    public List<PrimaryKey> listPrimaryKeys(String database, String schema, String table) throws SQLException {
         Objects.requireNonNull(table, "table");
-        Objects.requireNonNull(database, "database");
         DatabaseMetaData dbMeta = meta();
-        List<ColumnInfo> columns = new ArrayList<>();
-        Set<String> primaryKeys = new HashSet<>();
-        String escape = dbMeta.getSearchStringEscape();
+        List<PrimaryKey> primaryKeys = new ArrayList<>();
 
-        try (ResultSet primaryKeysSet = dbMeta.getPrimaryKeys(database, null, table)) {
-
-            while (primaryKeysSet.next()) {
-                primaryKeys.add(primaryKeysSet.getString("COLUMN_NAME"));
+        try (ResultSet rs = dbMeta.getPrimaryKeys(database, schema, table)) {
+            while (rs.next()) {
+                String constraintName = rs.getString("PK_NAME");
+                String columnName = rs.getString("COLUMN_NAME");
+                short keySeq = rs.getShort("KEY_SEQ");
+                if (columnName != null) {
+                    primaryKeys.add(new PrimaryKey(
+                            constraintName != null ? constraintName : "PRIMARY",
+                            columnName,
+                            keySeq
+                    ));
+                }
             }
         }
 
-        try (ResultSet columnsSet = dbMeta.getColumns(database, null, escapePattern(table, escape), "%")) {
+        primaryKeys.sort(Comparator.comparingInt(PrimaryKey::keySeq));
+        return primaryKeys;
+    }
+
+    public List<Column> listColumns(String database, String table) throws SQLException {
+        Objects.requireNonNull(table, "table");
+        Objects.requireNonNull(database, "database");
+        return listColumns(database, null, table);
+    }
+
+    public List<Column> listColumns(String database, String schema, String table) throws SQLException {
+        Objects.requireNonNull(table, "table");
+        DatabaseMetaData dbMeta = meta();
+        List<Column> columns = new ArrayList<>();
+        Set<String> pkColumnNames = new HashSet<>();
+        for (PrimaryKey pk : listPrimaryKeys(database, schema, table)) {
+            pkColumnNames.add(pk.columnName().toLowerCase());
+        }
+        String escape = dbMeta.getSearchStringEscape();
+
+        try (ResultSet columnsSet = dbMeta.getColumns(database, schema, escapePattern(table, escape), "%")) {
             while (columnsSet.next()) {
                 String columnName = columnsSet.getString("COLUMN_NAME");
                 String columnType = columnsSet.getString("TYPE_NAME");
                 int columnSize = columnsSet.getInt("COLUMN_SIZE");
 
-                boolean isPrimary = primaryKeys.contains(columnName);
-                boolean isNullable = "YES".equals(columnsSet.getString("IS_NULLABLE"));
-                boolean isAutoIncrement = "YES".equals(columnsSet.getString("IS_AUTOINCREMENT"));
+                boolean isPrimary = columnName != null && pkColumnNames.contains(columnName.toLowerCase());
+                boolean isNullable = "YES".equalsIgnoreCase(columnsSet.getString("IS_NULLABLE"));
+                boolean isAutoIncrement = "YES".equalsIgnoreCase(columnsSet.getString("IS_AUTOINCREMENT"));
 
-                columns.add(new ColumnInfo(columnName, columnType, columnSize, isNullable, isPrimary, isAutoIncrement));
+                columns.add(new Column(columnName, columnType, columnSize, isNullable, isPrimary, isAutoIncrement));
             }
         }
 
         return columns;
     }
 
-    public List<ForeignKeyInfo> listForeignKeys(String database, String table) throws SQLException {
+    public List<ForeignKey> listForeignKeys(String database, String table) throws SQLException {
         Objects.requireNonNull(table, "table");
         Objects.requireNonNull(database, "database");
+        return listForeignKeys(database, null, table);
+    }
+
+    public List<ForeignKey> listForeignKeys(String database, String schema, String table) throws SQLException {
+        Objects.requireNonNull(table, "table");
         DatabaseMetaData dbMeta = meta();
-        List<ForeignKeyInfo> foreignKeys = new ArrayList<>();
+        List<ForeignKey> foreignKeys = new ArrayList<>();
 
-        try (ResultSet foreignKeysSet = dbMeta.getImportedKeys(database, null, table)) {
-
+        try (ResultSet foreignKeysSet = dbMeta.getImportedKeys(database, schema, table)) {
             while (foreignKeysSet.next()) {
                 String columnName = foreignKeysSet.getString("FKCOLUMN_NAME");
                 String foreignKeyName = foreignKeysSet.getString("FK_NAME");
                 String referencedTable = foreignKeysSet.getString("PKTABLE_NAME");
                 String referencedColumn = foreignKeysSet.getString("PKCOLUMN_NAME");
 
-                foreignKeys.add(new ForeignKeyInfo(foreignKeyName, columnName, referencedTable, referencedColumn));
+                foreignKeys.add(new ForeignKey(foreignKeyName, columnName, referencedTable, referencedColumn));
             }
         }
 
         return foreignKeys;
+    }
+
+    public List<ForeignKey> listExportedKeys(String database, String table) throws SQLException {
+        return listExportedKeys(database, null, table);
+    }
+
+    public List<ForeignKey> listExportedKeys(String database, String schema, String table) throws SQLException {
+        Objects.requireNonNull(table, "table");
+        DatabaseMetaData dbMeta = meta();
+        List<ForeignKey> exportedKeys = new ArrayList<>();
+
+        try (ResultSet rs = dbMeta.getExportedKeys(database, schema, table)) {
+            while (rs.next()) {
+                String columnName = rs.getString("FKCOLUMN_NAME");
+                String foreignKeyName = rs.getString("FK_NAME");
+                String foreignTable = rs.getString("FKTABLE_NAME");
+                String primaryColumn = rs.getString("PKCOLUMN_NAME");
+
+                exportedKeys.add(new ForeignKey(foreignKeyName, columnName, foreignTable, primaryColumn));
+            }
+        }
+
+        return exportedKeys;
+    }
+
+    public List<Index> listIndexes(String database, String table) throws SQLException {
+        return listIndexes(database, null, table);
+    }
+
+    public List<Index> listIndexes(String database, String schema, String table) throws SQLException {
+        Objects.requireNonNull(table, "table");
+        DatabaseMetaData dbMeta = meta();
+        List<Index> indexes = new ArrayList<>();
+
+        try (ResultSet rs = dbMeta.getIndexInfo(database, schema, table, false, false)) {
+            while (rs.next()) {
+                String indexName = rs.getString("INDEX_NAME");
+                if (indexName == null) {
+                    continue;
+                }
+                String columnName = rs.getString("COLUMN_NAME");
+                boolean nonUnique = rs.getBoolean("NON_UNIQUE");
+                short ordinalPosition = rs.getShort("ORDINAL_POSITION");
+                String ascOrDesc = rs.getString("ASC_OR_DESC");
+                boolean descending = "D".equalsIgnoreCase(ascOrDesc);
+
+                indexes.add(new Index(indexName, columnName, !nonUnique, ordinalPosition, descending));
+            }
+        }
+
+        return indexes;
+    }
+
+    public Table getTable(String database, String table) throws SQLException {
+        return getTable(database, null, table);
+    }
+
+    public Table getTable(String database, String schema, String table) throws SQLException {
+        Objects.requireNonNull(table, "table");
+        List<Column> columns = listColumns(database, schema, table);
+        List<PrimaryKey> primaryKeys = listPrimaryKeys(database, schema, table);
+        List<ForeignKey> foreignKeys = listForeignKeys(database, schema, table);
+        List<Index> indexes = listIndexes(database, schema, table);
+
+        return new Table(table, "TABLE", columns, primaryKeys, foreignKeys, indexes);
+    }
+
+    public static MetadataRepository forConnection(Connection connection) throws SQLException {
+        if (connection == null) {
+            throw new IllegalArgumentException("connection cannot be null");
+        }
+        String productName = "";
+        try {
+            productName = connection.getMetaData().getDatabaseProductName();
+        } catch (SQLException ignored) {
+        }
+        if (productName != null) {
+            String lower = productName.toLowerCase();
+            if (lower.contains("mysql") || lower.contains("mariadb")) {
+                return new MySqlMetadataRepository(connection);
+            }
+            if (lower.contains("postgres")) {
+                return new PostgreSqlMetadataRepository(connection);
+            }
+        }
+        return new MetadataRepository(connection);
+    }
+
+    public static MetadataRepository forProvider(DatabaseProvider provider, Connection connection) {
+        if (provider != null) {
+            return provider.createMetadataRepository(connection);
+        }
+        try {
+            return forConnection(connection);
+        } catch (SQLException e) {
+            return new MetadataRepository(connection);
+        }
     }
 }

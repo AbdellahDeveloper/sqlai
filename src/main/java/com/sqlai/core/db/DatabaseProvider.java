@@ -31,5 +31,11 @@ public interface DatabaseProvider {
             return false;
         }
     }
+
+    MetadataRepository createMetadataRepository(Connection connection);
+
+    default MetadataRepository getMetadataRepository(Connection connection) {
+        return createMetadataRepository(connection);
+    }
 }
 
