@@ -128,6 +128,9 @@ public class ConnectionController {
 	}
 
 	public void addCard(Node card, ProjectCardController controller) {
+		if (controller != null) {
+			controller.setCardListener(this::removeCard);
+		}
 		GridPane.setFillWidth(card, true);
 		cardNodes.add(card);
 		cardControllers.add(controller);
@@ -135,6 +138,18 @@ public class ConnectionController {
 			cardsContainer.getChildren().add(card);
 		}
 		applyFilters();
+	}
+
+	public void removeCard(ProjectCardController controller) {
+		int index = cardControllers.indexOf(controller);
+		if (index >= 0) {
+			Node card = cardNodes.remove(index);
+			cardControllers.remove(index);
+			if (cardsContainer != null) {
+				cardsContainer.getChildren().remove(card);
+			}
+			applyFilters();
+		}
 	}
 
 	public ProjectCardController addProjectCard(String title, String user, String host, String dbType) {
