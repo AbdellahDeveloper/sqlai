@@ -80,7 +80,6 @@ Une application de desktop qui permet d'écrire, exécuter et comprendre des req
     - Indexes
     - Constraints
     - Triggers
-    - Partitions
   - **Views**
   - **SQL Scripts** (can be placed in Folders Tree)
 
@@ -99,7 +98,37 @@ Une application de desktop qui permet d'écrire, exécuter et comprendre des req
 - Top Bar of Icons for creating new row / new column, etc.
 
 ### Full Agentic Harness Sidebar with LangChain4j
+- Two Execution Modes: Plan, Act
+- Create file: project.sqli in project folder
+  - Conversations Table schema:
+    - Created At, conversation_id, Title
+  - Messages Table Schema:
+    - id, Type(User, System, Assitant, Tool_Use), conversation_id(FK), Message, metadata:JSONB
+  - Models Table Schema:
+    - id, Model Name, model_id, api_url, api_key(encrypted)
+**Harness:** Tools, Context Management, Guardrails, Agent Loop, Human in the loop
+#### Tools
+- Fetch Tables
+- Fetch All SQL Files(names)
+- Fetch SQL File Content
+- Add SQL Code to Code Editor (Act)
+- Run SQL Queries (Act)
+- Run SQL File (Act)
+  - Rating SQL Query(Normal, Dangerous) - Clef(Cloudflare)
+- Write to File (Act)
 
+#### Context Management 
+- Compaction
+
+#### Guardrails
+- Number of consecutive tool calls
+
+#### Agent Loop
+Messages=[]
+- while True
+  - Request: Send Message to LLM
+    - Response: Tool Call or text Response
+      - If(token_consumed>10000) -> Summarize Conversation
 ---
 
 ## Test Database (Docker)
