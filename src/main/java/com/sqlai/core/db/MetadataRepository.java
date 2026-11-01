@@ -356,6 +356,40 @@ public class MetadataRepository {
         return indexes;
     }
 
+    public List<Constraint> listConstraints(String database, String table) throws SQLException {
+        return listConstraints(database, null, table);
+    }
+
+    public List<Constraint> listConstraints(String database, String schema, String table) throws SQLException {
+        Objects.requireNonNull(table, "table");
+        List<Constraint> constraints = new ArrayList<>();
+
+        try {
+            for (PrimaryKey pk : listPrimaryKeys(database, schema, table)) {
+                constraints.add(new Constraint(pk.constraintName(), table, "PRIMARY KEY", pk.columnName()));
+            }
+        } catch (SQLException ignored) {
+        }
+
+        try {
+            for (ForeignKey fk : listForeignKeys(database, schema, table)) {
+                constraints.add(new Constraint(fk.name(), table, "FOREIGN KEY", fk.column() + " -> " + fk.referencedTable() + "(" + fk.referencedColumn() + ")"));
+            }
+        } catch (SQLException ignored) {
+        }
+
+        try {
+            for (Index idx : listIndexes(database, schema, table)) {
+                if (idx.unique() && (idx.name() == null || !idx.name().equalsIgnoreCase("PRIMARY"))) {
+                    constraints.add(new Constraint(idx.name(), table, "UNIQUE", idx.columnName()));
+                }
+            }
+        } catch (SQLException ignored) {
+        }
+
+        return constraints;
+    }
+
     public Table getTable(String database, String table) throws SQLException {
         return getTable(database, null, table);
     }

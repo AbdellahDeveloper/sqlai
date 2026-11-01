@@ -9,6 +9,7 @@ import com.sqlai.core.ui.components.connection.action.ProjectCardAction;
 import com.sqlai.core.ui.components.connection.action.ProjectCardActionContext;
 import com.sqlai.core.ui.components.connection.action.ProjectCardActionProvider;
 import com.sqlai.core.ui.constants.UiConstants;
+import com.sqlai.core.ui.controllers.WorkspaceController;
 
 import javafx.event.Event;
 import javafx.fxml.FXML;
@@ -182,6 +183,11 @@ public class ProjectCardController {
                     .resolveProjectDirectory(name)
                     .toAbsolutePath()
                     .toString();
+        }
+
+        WorkspaceController workspaceController = loader.getController();
+        if (workspaceController != null) {
+            workspaceController.initProject(name);
         }
 
         Stage workspaceStage = new Stage();

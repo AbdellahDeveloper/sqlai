@@ -1,10 +1,22 @@
 package com.sqlai.core.ui.controllers;
 
+import java.nio.file.Path;
+import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+import com.sqlai.core.db.DatabaseProvider;
+import com.sqlai.core.db.DatabaseRegistry;
+import com.sqlai.core.db.MetadataRepository;
+import com.sqlai.core.db.dto.ConnectionConfig;
+import com.sqlai.core.project.model.Project;
+import com.sqlai.core.project.service.DefaultProjectService;
+import com.sqlai.core.ui.components.sidebar.SidebarController;
 
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
@@ -67,6 +79,12 @@ public class WorkspaceController {
 	@FXML
 	private Tab logTab;
 
+	@FXML
+	private Node sidebarView;
+
+	@FXML
+	private SidebarController sidebarViewController;
+
 	private Tab draggedTab;
 	private TabPane draggedFromPane;
 	private final Map<Tab, TabPlacement> tabPlacements = new HashMap<>();
@@ -98,6 +116,22 @@ public class WorkspaceController {
 
 		syncWorkspaceState();
 		Platform.runLater(this::refreshDragBindings);
+	}
+
+	public void initProject(String projectName) {
+		if (projectName == null || projectName.isBlank()) {
+			return;
+		}
+		DefaultProjectService.getInstance().getProject(projectName).ifPresent(this::initProject);
+	}
+
+	public void initProject(Project project) {
+		if (project == null) {
+			return;
+		}
+		if (sidebarViewController != null) {
+			sidebarViewController.initProject(project);
+		}
 	}
 
 	private void registerTabVisibility(TabPane pane, Tab tab, CheckMenuItem menuItem) {

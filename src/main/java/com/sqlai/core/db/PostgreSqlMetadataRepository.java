@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.sqlai.core.db.model.Column;
+import com.sqlai.core.db.model.Constraint;
 import com.sqlai.core.db.model.ForeignKey;
 import com.sqlai.core.db.model.Index;
 import com.sqlai.core.db.model.PrimaryKey;
@@ -108,5 +109,12 @@ public class PostgreSqlMetadataRepository extends MetadataRepository {
         Objects.requireNonNull(table, "table");
         String catalog = resolveCatalog(database);
         return super.listIndexes(catalog, schema, table);
+    }
+
+    @Override
+    public List<Constraint> listConstraints(String database, String schema, String table) throws SQLException {
+        Objects.requireNonNull(table, "table");
+        String catalog = resolveCatalog(database);
+        return super.listConstraints(catalog, schema, table);
     }
 }
