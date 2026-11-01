@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.sqlai.core.project.model.Project;
+import com.sqlai.core.project.service.DefaultProjectService;
 import com.sqlai.core.ui.components.connection.ProjectCardController;
 import com.sqlai.core.ui.constants.UiConstants;
 
@@ -76,6 +78,11 @@ public class ConnectionController {
 			});
 		}
 
+		List<Project> existingProjects = DefaultProjectService.getInstance().getAllProjects();
+		for (Project project : existingProjects) {
+			addCard(project);
+		}
+
 		applyFilters();
 
 		if (searchField != null) {
@@ -89,12 +96,28 @@ public class ConnectionController {
 		}
 	}
 
+	public ProjectCardController addCard(Project project) {
+		if (project == null) return null;
+		String user = project.getUsername().isEmpty() ? "root" : project.getUsername();
+		ProjectCardController controller = addCard(project.getName(), user, project.getHostDisplay(), project.getDbType());
+		if (controller != null && project.getDirectoryPath() != null) {
+			controller.setProjectPath(project.getDirectoryPath().toAbsolutePath().toString());
+		}
+		return controller;
+	}
+
 	public ProjectCardController addCard(String title, String user, String host, String dbType) {
 		try {
 			FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/connection_scene/project-card.fxml"));
 			Node card = loader.load();
 			ProjectCardController controller = loader.getController();
 			controller.setData(title, user, host, dbType);
+			String path = DefaultProjectService.getInstance()
+					.getPathResolver()
+					.resolveProjectDirectory(title)
+					.toAbsolutePath()
+					.toString();
+			controller.setProjectPath(path);
 
 			addCard(card, controller);
 			return controller;

@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import com.sqlai.core.db.providers.MySqlProvider;
-import com.sqlai.core.db.providers.ProstgreSqlProvider;
+import com.sqlai.core.db.provider.MySqlProvider;
+import com.sqlai.core.db.provider.ProstgreSqlProvider;
 
 public final class DatabaseRegistry {
 

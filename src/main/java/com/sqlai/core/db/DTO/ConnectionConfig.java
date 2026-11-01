@@ -1,4 +1,4 @@
-package com.sqlai.core.db.DTO;
+package com.sqlai.core.db.dto;
 
 public class ConnectionConfig {
 

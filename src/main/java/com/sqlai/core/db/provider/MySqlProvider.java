@@ -1,13 +1,19 @@
-package com.sqlai.core.db.providers;
+package com.sqlai.core.db.provider;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-import com.sqlai.core.db.DTO.ConnectionConfig;
 import com.sqlai.core.db.DatabaseProvider;
+import com.sqlai.core.db.dto.ConnectionConfig;
+import com.sqlai.core.db.exception.IDatabaseExceptionHandler;
+import com.sqlai.core.db.exception.MySqlDatabaseExceptionHandler;
+import com.sqlai.core.ui.services.AlertNotificationService;
+import com.sqlai.core.ui.services.NotificationType;
 
 public class MySqlProvider implements DatabaseProvider {
+
+    private final IDatabaseExceptionHandler exceptionHandler = new MySqlDatabaseExceptionHandler();
 
     @Override
     public String getId() {
@@ -42,5 +48,21 @@ public class MySqlProvider implements DatabaseProvider {
         String db = config.getDatabase() != null ? config.getDatabase() : "";
         String url = "jdbc:mysql://" + config.getHost() + ":" + config.getPort() + "/" + db;
         return DriverManager.getConnection(url, config.getUsername(), config.getPassword());
+    }
+
+    @Override
+    public boolean testConnection(ConnectionConfig config) {
+        long startTime = System.currentTimeMillis();
+        try (Connection connection = createConnection(config)) {
+            long latency = System.currentTimeMillis() - startTime;
+            AlertNotificationService.getInstance().show(
+                NotificationType.SUCCESS,
+                "Successfully connected to MySQL database in " + latency + " ms."
+            );
+            return true;
+        } catch (Exception e) {
+            exceptionHandler.show(e);
+            return false;
+        }
     }
 }
