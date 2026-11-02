@@ -94,6 +94,19 @@ class MySqlProviderTest {
         }
     }
 
+    @Test
+    @DisplayName("Test MySqlProvider createMetadataRepository")
+    void testCreateMetadataRepository() throws SQLException {
+        ensureDatabaseReachable();
+
+        ConnectionConfig config = new ConnectionConfig(HOST, PORT, DATABASE, USERNAME, true, PASSWORD);
+        try (Connection connection = provider.createConnection(config)) {
+            com.sqlai.core.db.MetadataRepository metadataRepo = provider.createMetadataRepository(connection);
+            assertNotNull(metadataRepo);
+            assertTrue(metadataRepo instanceof com.sqlai.core.db.MySqlMetadataRepository);
+        }
+    }
+
     private void ensureDatabaseReachable() {
         boolean reachable = isPortReachable(HOST, PORT);
         if (!reachable) {

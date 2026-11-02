@@ -5,6 +5,8 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 
 import com.sqlai.core.db.DatabaseProvider;
+import com.sqlai.core.db.MetadataRepository;
+import com.sqlai.core.db.MySqlMetadataRepository;
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.db.exception.IDatabaseExceptionHandler;
 import com.sqlai.core.db.exception.MySqlDatabaseExceptionHandler;
@@ -64,5 +66,10 @@ public class MySqlProvider implements DatabaseProvider {
             exceptionHandler.show(e);
             return false;
         }
+    }
+
+    @Override
+    public MetadataRepository createMetadataRepository(Connection connection) {
+        return new MySqlMetadataRepository(connection);
     }
 }
