@@ -3,6 +3,7 @@ package com.sqlai.core.db.provider;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.List;
 
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.MetadataRepository;
@@ -71,5 +72,18 @@ public class ProstgreSqlProvider implements DatabaseProvider {
     @Override
     public MetadataRepository createMetadataRepository(Connection connection) {
         return new PostgreSqlMetadataRepository(connection);
+    }
+
+    @Override
+    public boolean supportsSchemas() {
+        return true;
+    }
+
+    @Override
+    public List<String> listSchemas(MetadataRepository repo, String database) throws SQLException {
+        if (repo == null) {
+            return List.of();
+        }
+        return repo.listSchemas(database, false);
     }
 }

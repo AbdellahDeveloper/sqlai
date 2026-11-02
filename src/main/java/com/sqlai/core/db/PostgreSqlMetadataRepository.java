@@ -44,7 +44,12 @@ public class PostgreSqlMetadataRepository extends MetadataRepository {
         return super.isSystemSchema(name);
     }
 
-    private String resolveCatalog(String database) {
+    @Override
+    public boolean supportsSchemas() {
+        return true;
+    }
+
+    protected String resolveCatalog(String database) {
         if (database != null && !database.isBlank()) {
             return database;
         }

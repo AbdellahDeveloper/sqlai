@@ -51,7 +51,10 @@ public class IkonliTest {
             "fas-user",
             "fas-network-wired",
             "fas-plus",
-            "fas-ellipsis-v"
+            "fas-ellipsis-v",
+            "fas-search",
+            "fas-times",
+            "fas-sign-in-alt"
         };
 
         for (String lit : literals) {

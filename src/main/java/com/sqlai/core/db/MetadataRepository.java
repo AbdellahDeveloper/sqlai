@@ -67,6 +67,10 @@ public class MetadataRepository {
         return systemSchemas.stream().anyMatch(s -> s.equalsIgnoreCase(name));
     }
 
+    public boolean supportsSchemas() {
+        return false;
+    }
+
     public String getDatabaseProductName() throws SQLException {
         return meta().getDatabaseProductName();
     }
@@ -141,18 +145,26 @@ public class MetadataRepository {
         return schemas;
     }
 
-    public List<Table> listTables() throws SQLException {
-        String currentCatalog = null;
+    protected String resolveCatalog(String database) {
+        if (database != null && !database.isBlank()) {
+            return database;
+        }
         try {
-            currentCatalog = conn.getCatalog();
+            String catalog = conn.getCatalog();
+            if (catalog != null && !catalog.isBlank()) {
+                return catalog;
+            }
         } catch (SQLException ignored) {
         }
-        return listTables(currentCatalog != null ? currentCatalog : "", null, new String[] {"TABLE", "VIEW"});
+        return null;
+    }
+
+    public List<Table> listTables() throws SQLException {
+        return listTables(resolveCatalog(null), null, new String[] {"TABLE", "VIEW"});
     }
 
     public List<Table> listTables(String database) throws SQLException {
-        Objects.requireNonNull(database, "database");
-        return listTables(database, null, new String[] {"TABLE", "VIEW"});
+        return listTables(resolveCatalog(database), null, new String[] {"TABLE", "VIEW"});
     }
 
     public List<Table> listTables(String database, String schema) throws SQLException {
@@ -249,8 +261,7 @@ public class MetadataRepository {
 
     public List<Column> listColumns(String database, String table) throws SQLException {
         Objects.requireNonNull(table, "table");
-        Objects.requireNonNull(database, "database");
-        return listColumns(database, null, table);
+        return listColumns(resolveCatalog(database), null, table);
     }
 
     public List<Column> listColumns(String database, String schema, String table) throws SQLException {
@@ -282,8 +293,7 @@ public class MetadataRepository {
 
     public List<ForeignKey> listForeignKeys(String database, String table) throws SQLException {
         Objects.requireNonNull(table, "table");
-        Objects.requireNonNull(database, "database");
-        return listForeignKeys(database, null, table);
+        return listForeignKeys(resolveCatalog(database), null, table);
     }
 
     public List<ForeignKey> listForeignKeys(String database, String schema, String table) throws SQLException {
