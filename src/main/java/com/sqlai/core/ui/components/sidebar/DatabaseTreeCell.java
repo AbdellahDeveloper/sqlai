@@ -2,6 +2,8 @@ package com.sqlai.core.ui.components.sidebar;
 
 import java.util.function.BiConsumer;
 
+import org.kordamp.ikonli.javafx.FontIcon;
+
 import com.sqlai.core.db.model.ForeignKey;
 
 import javafx.geometry.Pos;
@@ -15,7 +17,6 @@ import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
 import javafx.scene.paint.Paint;
-import org.kordamp.ikonli.javafx.FontIcon;
 
 public class DatabaseTreeCell extends TreeCell<DatabaseTreeNode> {
 
@@ -34,8 +35,10 @@ public class DatabaseTreeCell extends TreeCell<DatabaseTreeNode> {
         container.setAlignment(Pos.CENTER_LEFT);
         icon.setIconSize(12);
 
-        nameLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #27272a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
-        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #71717a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
+        nameLabel.setStyle(
+                "-fx-font-size: 12px; -fx-text-fill: #27272a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
+        subtitleLabel.setStyle(
+                "-fx-font-size: 11px; -fx-text-fill: #71717a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
 
         container.getChildren().addAll(icon, nameLabel, subtitleLabel);
 
@@ -81,7 +84,8 @@ public class DatabaseTreeCell extends TreeCell<DatabaseTreeNode> {
         if (item.type() == DatabaseTreeNode.NodeType.FOREIGN_KEY && item.payload() instanceof ForeignKey fk) {
             if (fk.referencedTable() != null && !fk.referencedTable().isBlank()
                     && fk.referencedColumn() != null && !fk.referencedColumn().isBlank()) {
-                MenuItem goToReferencedItem = new MenuItem("Go to " + fk.referencedTable() + "." + fk.referencedColumn());
+                MenuItem goToReferencedItem = new MenuItem(
+                        "Go to " + fk.referencedTable() + "." + fk.referencedColumn());
                 FontIcon linkIcon = new FontIcon("fas-external-link-alt");
                 linkIcon.setIconSize(11);
                 linkIcon.setIconColor(Paint.valueOf("#2563eb"));
@@ -158,7 +162,8 @@ public class DatabaseTreeCell extends TreeCell<DatabaseTreeNode> {
 
         if (isColumn) {
             if (item.payload() instanceof ForeignKey fk) {
-                MenuItem goToReferencedItem = new MenuItem("Go to " + fk.referencedTable() + "." + fk.referencedColumn());
+                MenuItem goToReferencedItem = new MenuItem(
+                        "Go to " + fk.referencedTable() + "." + fk.referencedColumn());
                 FontIcon linkIcon = new FontIcon("fas-external-link-alt");
                 linkIcon.setIconSize(11);
                 linkIcon.setIconColor(Paint.valueOf("#2563eb"));
