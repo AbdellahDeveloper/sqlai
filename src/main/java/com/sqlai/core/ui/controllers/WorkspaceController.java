@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import eu.mihosoft.monacofx.MonacoFX;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
@@ -83,6 +84,10 @@ public class WorkspaceController {
 
 	@FXML
 	private void initialize() {
+		MonacoFX monacoFx = new MonacoFX();
+		monacoFx.getEditor().setCurrentLanguage("sql");
+		sqlEditorTab.setContent(monacoFx);
+
 		registerTabVisibility(navigatorPane, navigatorTab, navigatorTabMenuItem);
 		registerTabVisibility(editorPane, tableViewTab, tableViewTabMenuItem);
 		registerTabVisibility(editorPane, sqlEditorTab, sqlEditorTabMenuItem);
