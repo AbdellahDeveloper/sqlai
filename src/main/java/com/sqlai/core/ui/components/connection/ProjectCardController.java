@@ -9,6 +9,7 @@ import com.sqlai.core.ui.components.connection.action.ProjectCardAction;
 import com.sqlai.core.ui.components.connection.action.ProjectCardActionContext;
 import com.sqlai.core.ui.components.connection.action.ProjectCardActionProvider;
 import com.sqlai.core.ui.constants.UiConstants;
+import com.sqlai.core.ui.controllers.WorkspaceController;
 
 import javafx.event.Event;
 import javafx.fxml.FXML;
@@ -173,6 +174,9 @@ public class ProjectCardController {
     private void handleCardClick(MouseEvent event) throws IOException {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/workspace-view.fxml"));
         Parent root = loader.load();
+
+        WorkspaceController workspaceController = loader.getController();
+        DefaultProjectService.getInstance().getProject(getTitle()).ifPresent(workspaceController::setProject);
 
         String name = getTitle();
         String path = projectPath;
