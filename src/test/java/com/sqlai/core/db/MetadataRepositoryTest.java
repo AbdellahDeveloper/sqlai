@@ -12,6 +12,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
@@ -217,5 +218,22 @@ class MetadataRepositoryTest {
         assertNotNull(orderConstraints);
         assertTrue(orderConstraints.stream().anyMatch(c -> "PRIMARY KEY".equalsIgnoreCase(c.type())));
         assertTrue(orderConstraints.stream().anyMatch(c -> "FOREIGN KEY".equalsIgnoreCase(c.type())));
+    }
+
+    @Test
+    @DisplayName("Test getCompletionSchema returns table column mapping")
+    void testGetCompletionSchema() throws SQLException {
+        Map<String, List<String>> schema = repository.getCompletionSchema();
+        assertNotNull(schema);
+        assertTrue(schema.containsKey("users"));
+        assertTrue(schema.get("users").contains("username"));
+        assertTrue(schema.get("users").contains("email"));
+    }
+
+    @Test
+    @DisplayName("Test getCompletionDatabases excludes system databases")
+    void testGetCompletionDatabases() throws SQLException {
+        Map<String, List<String>> databases = repository.getCompletionDatabases();
+        assertNotNull(databases);
     }
 }

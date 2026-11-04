@@ -1,25 +1,17 @@
 package com.sqlai.core.ui.controllers;
 
-import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DatabaseMetaData;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.DatabaseRegistry;
 import com.sqlai.core.db.MetadataRepository;
 import com.sqlai.core.db.dto.ConnectionConfig;
@@ -102,7 +94,7 @@ public class WorkspaceController {
 	@FXML
 	private SidebarController sidebarViewController;
 
-	@FXML 
+	@FXML
 	private HBox editorActions;
 
 	private SqlCompletionProvider sqlCompletion;
@@ -133,7 +125,8 @@ public class WorkspaceController {
 
 		Button runButton = new Button();
 		runButton.setStyle("-fx-background-color: transparent;");
-		runButton.setOnMouseEntered(e -> runButton.setStyle("-fx-background-color: rgba(0,0,0,0.1); -fx-background-radius: 4;"));
+		runButton.setOnMouseEntered(
+				e -> runButton.setStyle("-fx-background-color: rgba(0,0,0,0.1); -fx-background-radius: 4;"));
 		runButton.setOnMouseExited(e -> runButton.setStyle("-fx-background-color: transparent;"));
 		runButton.setGraphic(new FontIcon(FontAwesomeSolid.PLAY));
 		runButton.setTooltip(new Tooltip("Run"));
@@ -219,11 +212,8 @@ public class WorkspaceController {
 						project.getUsername(), !project.getPassword().isEmpty(), project.getPassword());
 	}
 
-	private static final Set<String> SYSTEM_DATABASES = Set.of(
-		"information_schema", "mysql", "performance_schema", "sys",
-		"pg_catalog", "pg_toast");
-
-	/** Charge tables, colonnes et bases en arrière-plan, puis les envoie à l'autocomplétion. */
+	// Charge tables, colonnes et bases en arrière-plan, puis les envoie à
+	// l'autocomplétion
 	public void refreshCompletionMetadata() {
 		if (project == null) {
 			return;
@@ -236,39 +226,9 @@ public class WorkspaceController {
 
 		Thread thread = new Thread(() -> {
 			try (Connection connection = provider.createConnection(config)) {
-				DatabaseMetaData meta = connection.getMetaData();
-				boolean postgres = meta.getDatabaseProductName().toLowerCase().contains("postgres");
-
-				// Tables -> colonnes de la base courante
-				Map<String, List<String>> schema = new LinkedHashMap<>();
-				String catalog = postgres ? null : connection.getCatalog();
-				String currentSchema = postgres ? "public" : null;
-				try (ResultSet rs = meta.getColumns(catalog, currentSchema, "%", "%")) {
-					while (rs.next()) {
-						schema.computeIfAbsent(rs.getString("TABLE_NAME"), k -> new ArrayList<>())
-								.add(rs.getString("COLUMN_NAME"));
-					}
-				}
-
-				// Bases (MySQL) ou schémas (PostgreSQL) -> tables
-				Map<String, List<String>> databases = new LinkedHashMap<>();
-				if (postgres) {
-					try (ResultSet schemas = meta.getSchemas()) {
-						while (schemas.next()) {
-							String s = schemas.getString("TABLE_SCHEM");
-							if (SYSTEM_DATABASES.contains(s.toLowerCase())) continue;
-							databases.put(s, listTables(meta, null, s));
-						}
-					}
-				} else {
-					try (ResultSet cats = meta.getCatalogs()) {
-						while (cats.next()) {
-							String db = cats.getString(1);
-							if (SYSTEM_DATABASES.contains(db.toLowerCase())) continue;
-							databases.put(db, listTables(meta, db, null));
-						}
-					}
-				}
+				MetadataRepository repo = provider.getMetadataRepository(connection);
+				Map<String, List<String>> schema = repo.getCompletionSchema();
+				Map<String, List<String>> databases = repo.getCompletionDatabases();
 
 				Platform.runLater(() -> {
 					sqlCompletion.setSchema(schema);
@@ -280,16 +240,6 @@ public class WorkspaceController {
 		}, "sql-metadata-thread");
 		thread.setDaemon(true);
 		thread.start();
-	}
-
-	private List<String> listTables(DatabaseMetaData meta, String catalog, String schema) throws SQLException {
-		List<String> tables = new ArrayList<>();
-		try (ResultSet rs = meta.getTables(catalog, schema, "%", new String[] { "TABLE", "VIEW" })) {
-			while (rs.next()) {
-				tables.add(rs.getString("TABLE_NAME"));
-			}
-		}
-		return tables;
 	}
 
 	private void setTabVisible(Tab tab, boolean visible) {
@@ -352,7 +302,7 @@ public class WorkspaceController {
 
 	private void startDragForTab(TabPane sourcePane, Tab tab, Node header) {
 		if (tab == sqlEditorTab) {
-    		return;
+			return;
 		}
 		draggedTab = tab;
 		draggedFromPane = sourcePane;
