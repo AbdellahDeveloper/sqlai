@@ -1,29 +1,35 @@
 package com.sqlai.core.ui.controllers;
 
+import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
-import java.util.LinkedHashMap;
-import java.util.Set;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.DatabaseRegistry;
+import com.sqlai.core.db.MetadataRepository;
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.project.model.Project;
+import com.sqlai.core.project.service.DefaultProjectService;
 import com.sqlai.core.ui.components.editor.SqlCompletionProvider;
+import com.sqlai.core.ui.components.editor.SqlRunGutter;
+import com.sqlai.core.ui.components.sidebar.SidebarController;
 import com.sqlai.core.ui.services.AlertNotificationService;
 import com.sqlai.core.ui.services.NotificationType;
-import com.sqlai.core.ui.components.editor.SqlRunGutter;
-
 
 import eu.mihosoft.monacofx.MonacoFX;
 import javafx.application.Platform;
@@ -90,11 +96,18 @@ public class WorkspaceController {
 	@FXML
 	private Tab logTab;
 
+	@FXML
+	private Node sidebarView;
+
+	@FXML
+	private SidebarController sidebarViewController;
+
 	@FXML 
 	private HBox editorActions;
 
 	private SqlCompletionProvider sqlCompletion;
 	private Project project;
+
 	private Tab draggedTab;
 	private TabPane draggedFromPane;
 	private final Map<Tab, TabPlacement> tabPlacements = new HashMap<>();
@@ -144,6 +157,23 @@ public class WorkspaceController {
 
 		syncWorkspaceState();
 		Platform.runLater(this::refreshDragBindings);
+	}
+
+	public void initProject(String projectName) {
+		if (projectName == null || projectName.isBlank()) {
+			return;
+		}
+		DefaultProjectService.getInstance().getProject(projectName).ifPresent(this::initProject);
+	}
+
+	public void initProject(Project project) {
+		if (project == null) {
+			return;
+		}
+		setProject(project);
+		if (sidebarViewController != null) {
+			sidebarViewController.initProject(project);
+		}
 	}
 
 	private void registerTabVisibility(TabPane pane, Tab tab, CheckMenuItem menuItem) {

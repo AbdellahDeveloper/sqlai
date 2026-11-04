@@ -39,7 +39,7 @@
 							<tabs>
 								<Tab fx:id="navigatorTab" closable="false" text="Navigator">
 									<content>
-										<AnchorPane />
+										<fx:include fx:id="sidebarView" source="sidebar/sidebar-view.fxml" />
 									</content>
 								</Tab>
 							</tabs>

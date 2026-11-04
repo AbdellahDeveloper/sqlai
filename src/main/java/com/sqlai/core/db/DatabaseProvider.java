@@ -1,7 +1,9 @@
 package com.sqlai.core.db;
 
 import java.sql.Connection;
+
 import java.sql.SQLException;
+import java.util.List;
 
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.db.exception.DatabaseExceptionHandler;
@@ -36,6 +38,17 @@ public interface DatabaseProvider {
 
     default MetadataRepository getMetadataRepository(Connection connection) {
         return createMetadataRepository(connection);
+    }
+
+    default boolean supportsSchemas() {
+        return false;
+    }
+
+    default List<String> listSchemas(MetadataRepository repo, String database) throws SQLException {
+        if (!supportsSchemas() || repo == null) {
+            return List.of();
+        }
+        return repo.listSchemas(database, false);
     }
 }
 

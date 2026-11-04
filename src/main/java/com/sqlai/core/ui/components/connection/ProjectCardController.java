@@ -175,9 +175,6 @@ public class ProjectCardController {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/workspace-view.fxml"));
         Parent root = loader.load();
 
-        WorkspaceController workspaceController = loader.getController();
-        DefaultProjectService.getInstance().getProject(getTitle()).ifPresent(workspaceController::setProject);
-
         String name = getTitle();
         String path = projectPath;
         if (path == null || path.isBlank()) {
@@ -186,6 +183,11 @@ public class ProjectCardController {
                     .resolveProjectDirectory(name)
                     .toAbsolutePath()
                     .toString();
+        }
+
+        WorkspaceController workspaceController = loader.getController();
+        if (workspaceController != null) {
+            workspaceController.initProject(name);
         }
 
         Stage workspaceStage = new Stage();

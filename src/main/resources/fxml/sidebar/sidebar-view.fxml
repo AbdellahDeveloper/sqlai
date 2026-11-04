@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.control.TreeView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sqlai.core.ui.components.sidebar.SidebarController"
+      prefWidth="220.0" maxHeight="1.7976931348623157E308"
+      style="-fx-background-color: #fafafa; -fx-border-color: #e4e4e7; -fx-border-width: 0 1 0 0;">
+
+    <VBox fx:id="dbSection" VBox.vgrow="ALWAYS">
+        <HBox fx:id="dbHeader" alignment="CENTER_LEFT" spacing="6" onMouseClicked="#handleToggleDatabaseSection"
+              style="-fx-background-color: #f4f4f5; -fx-cursor: hand; -fx-border-color: #e4e4e7; -fx-border-width: 0 0 1 0; -fx-padding: 6 8 6 8;">
+            <FontIcon fx:id="dbChevronIcon" iconLiteral="fas-chevron-down" iconSize="10" iconColor="#71717a" />
+            <Label fx:id="dbTitleLabel" text="DATABASE"
+                   style="-fx-font-weight: 700; -fx-font-size: 11px; -fx-text-fill: #52525b; -fx-font-family: 'Segoe UI', system-ui, sans-serif;" />
+            <HBox alignment="CENTER_RIGHT" HBox.hgrow="ALWAYS" spacing="4">
+                <Button fx:id="refreshDbBtn" onAction="#handleRefreshDatabase"
+                        style="-fx-background-color: transparent; -fx-padding: 2 4 2 4; -fx-cursor: hand; -fx-background-radius: 3;">
+                    <tooltip>
+                        <Tooltip text="Refresh Database" />
+                    </tooltip>
+                    <graphic>
+                        <FontIcon iconLiteral="fas-sync-alt" iconSize="11" iconColor="#71717a" />
+                    </graphic>
+                </Button>
+            </HBox>
+        </HBox>
+
+        <VBox fx:id="dbContentBox" VBox.vgrow="ALWAYS">
+            <HBox fx:id="dbSearchBox" alignment="CENTER_LEFT" spacing="6"
+                  style="-fx-padding: 4 8 4 8; -fx-background-color: #ffffff; -fx-border-color: #e4e4e7; -fx-border-width: 0 0 1 0;">
+                <FontIcon iconLiteral="fas-search" iconSize="10" iconColor="#a1a1aa" />
+                <TextField fx:id="dbSearchField" promptText="Filter tables &amp; views..." HBox.hgrow="ALWAYS"
+                           style="-fx-background-color: transparent; -fx-padding: 2 0 2 0; -fx-font-size: 11px; -fx-text-fill: #27272a;" />
+                <Button fx:id="clearDbSearchBtn" visible="false" managed="false" onAction="#handleClearDbSearch"
+                        style="-fx-background-color: transparent; -fx-padding: 0 2 0 2; -fx-cursor: hand;">
+                    <graphic>
+                        <FontIcon iconLiteral="fas-times" iconSize="10" iconColor="#a1a1aa" />
+                    </graphic>
+                </Button>
+            </HBox>
+            <TreeView fx:id="dbTreeView" showRoot="false" VBox.vgrow="ALWAYS"
+                      style="-fx-background-color: transparent; -fx-background-insets: 0;" />
+        </VBox>
+    </VBox>
+
+    <VBox fx:id="scriptsSection" VBox.vgrow="ALWAYS">
+        <HBox fx:id="scriptsHeader" alignment="CENTER_LEFT" spacing="6" onMouseClicked="#handleToggleScriptsSection"
+              style="-fx-background-color: #f4f4f5; -fx-cursor: hand; -fx-border-color: #e4e4e7; -fx-border-width: 0 0 1 0; -fx-padding: 6 8 6 8;">
+            <FontIcon fx:id="scriptsChevronIcon" iconLiteral="fas-chevron-down" iconSize="10" iconColor="#71717a" />
+            <Label fx:id="scriptsTitleLabel" text="SQL SCRIPTS"
+                   style="-fx-font-weight: 700; -fx-font-size: 11px; -fx-text-fill: #52525b; -fx-font-family: 'Segoe UI', system-ui, sans-serif;" />
+            <HBox alignment="CENTER_RIGHT" HBox.hgrow="ALWAYS" spacing="4">
+                <Button fx:id="newScriptBtn" onAction="#handleNewScript"
+                        style="-fx-background-color: transparent; -fx-padding: 2 4 2 4; -fx-cursor: hand; -fx-background-radius: 3;">
+                    <tooltip>
+                        <Tooltip text="New SQL Script" />
+                    </tooltip>
+                    <graphic>
+                        <FontIcon iconLiteral="fas-file-medical" iconSize="11" iconColor="#71717a" />
+                    </graphic>
+                </Button>
+                <Button fx:id="newFolderBtn" onAction="#handleNewFolder"
+                        style="-fx-background-color: transparent; -fx-padding: 2 4 2 4; -fx-cursor: hand; -fx-background-radius: 3;">
+                    <tooltip>
+                        <Tooltip text="New Folder" />
+                    </tooltip>
+                    <graphic>
+                        <FontIcon iconLiteral="fas-folder-plus" iconSize="11" iconColor="#71717a" />
+                    </graphic>
+                </Button>
+                <Button fx:id="refreshScriptsBtn" onAction="#handleRefreshScripts"
+                        style="-fx-background-color: transparent; -fx-padding: 2 4 2 4; -fx-cursor: hand; -fx-background-radius: 3;">
+                    <tooltip>
+                        <Tooltip text="Refresh Scripts" />
+                    </tooltip>
+                    <graphic>
+                        <FontIcon iconLiteral="fas-sync-alt" iconSize="11" iconColor="#71717a" />
+                    </graphic>
+                </Button>
+            </HBox>
+        </HBox>
+
+        <VBox fx:id="scriptsContentBox" VBox.vgrow="ALWAYS">
+            <HBox fx:id="scriptsSearchBox" alignment="CENTER_LEFT" spacing="6"
+                  style="-fx-padding: 4 8 4 8; -fx-background-color: #ffffff; -fx-border-color: #e4e4e7; -fx-border-width: 0 0 1 0;">
+                <FontIcon iconLiteral="fas-search" iconSize="10" iconColor="#a1a1aa" />
+                <TextField fx:id="scriptsSearchField" promptText="Filter scripts &amp; folders..." HBox.hgrow="ALWAYS"
+                           style="-fx-background-color: transparent; -fx-padding: 2 0 2 0; -fx-font-size: 11px; -fx-text-fill: #27272a;" />
+                <Button fx:id="clearScriptsSearchBtn" visible="false" managed="false" onAction="#handleClearScriptsSearch"
+                        style="-fx-background-color: transparent; -fx-padding: 0 2 0 2; -fx-cursor: hand;">
+                    <graphic>
+                        <FontIcon iconLiteral="fas-times" iconSize="10" iconColor="#a1a1aa" />
+                    </graphic>
+                </Button>
+            </HBox>
+            <TreeView fx:id="scriptTreeView" showRoot="false" VBox.vgrow="ALWAYS"
+                      style="-fx-background-color: transparent; -fx-background-insets: 0;" />
+        </VBox>
+    </VBox>
+
+</VBox>
