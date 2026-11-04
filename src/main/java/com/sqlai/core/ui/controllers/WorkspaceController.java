@@ -22,6 +22,7 @@ import com.sqlai.core.project.model.Project;
 import com.sqlai.core.ui.components.editor.SqlCompletionProvider;
 import com.sqlai.core.ui.services.AlertNotificationService;
 import com.sqlai.core.ui.services.NotificationType;
+import com.sqlai.core.ui.components.editor.SqlRunGutter;
 
 
 import eu.mihosoft.monacofx.MonacoFX;
@@ -114,6 +115,8 @@ public class WorkspaceController {
 		monacoFX.getEditor().setCurrentLanguage("sql");
 		sqlCompletion = new SqlCompletionProvider(monacoFX.getWebEngine());
 		sqlCompletion.install();
+		SqlRunGutter runGutter = new SqlRunGutter(monacoFX.getWebEngine(), this::runScript);
+		runGutter.install();
 
 		Button runButton = new Button();
 		runButton.setStyle("-fx-background-color: transparent;");
