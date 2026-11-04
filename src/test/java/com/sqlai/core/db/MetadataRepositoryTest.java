@@ -194,4 +194,18 @@ class MetadataRepositoryTest {
         MetadataRepository fallbackRepo = MetadataRepository.forConnection(connection);
         assertNotNull(fallbackRepo);
     }
+
+    @Test
+    @DisplayName("Test listConstraints finds primary keys and foreign keys")
+    void testListConstraints() throws SQLException {
+        List<Constraint> userConstraints = repository.listConstraints(null, "users");
+        assertNotNull(userConstraints);
+        assertFalse(userConstraints.isEmpty());
+        assertTrue(userConstraints.stream().anyMatch(c -> "PRIMARY KEY".equalsIgnoreCase(c.type())));
+
+        List<Constraint> orderConstraints = repository.listConstraints(null, "orders");
+        assertNotNull(orderConstraints);
+        assertTrue(orderConstraints.stream().anyMatch(c -> "PRIMARY KEY".equalsIgnoreCase(c.type())));
+        assertTrue(orderConstraints.stream().anyMatch(c -> "FOREIGN KEY".equalsIgnoreCase(c.type())));
+    }
 }

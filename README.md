@@ -3,6 +3,11 @@
 ## Le concept
 Une application de desktop qui permet d'écrire, exécuter et comprendre des requêtes de base de données, avec un assistant IA (Agentic Harness) intégré qui aide à les créer et à les manipuler sécurisément.
 
+## Usage
+
+```powershell
+mvn compile exec:java
+```
 
 ## Methode de Travail
 - Always pull before starting work
