@@ -1,17 +1,21 @@
 package com.sqlai.core.db;
 
-import com.sqlai.core.db.provider.PostgreSqlProvider;
-import com.sqlai.core.db.provider.ProstgreSqlProvider;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.sqlai.core.db.provider.PostgreSqlProvider;
 
 class PostgreSqlMetadataRepositoryTest {
 
@@ -55,9 +59,9 @@ class PostgreSqlMetadataRepositoryTest {
     }
 
     @Test
-    @DisplayName("Test ProstgreSqlProvider and PostgreSqlProvider create PostgreSqlMetadataRepository")
+    @DisplayName("Test PostgreSqlProvider csreate PostgreSqlMetadataRepository")
     void testProviderIntegration() {
-        ProstgreSqlProvider provider = new ProstgreSqlProvider();
+        PostgreSqlProvider provider = new PostgreSqlProvider();
         MetadataRepository repo = provider.createMetadataRepository(connection);
         assertNotNull(repo);
         assertInstanceOf(PostgreSqlMetadataRepository.class, repo);
@@ -68,7 +72,7 @@ class PostgreSqlMetadataRepositoryTest {
         assertNotNull(aliasRepo);
         assertInstanceOf(PostgreSqlMetadataRepository.class, aliasRepo);
 
-        ProstgreSqlMetadataRepository aliasClassRepo = new ProstgreSqlMetadataRepository(connection);
+        PostgreSqlMetadataRepository aliasClassRepo = new PostgreSqlMetadataRepository(connection);
         assertNotNull(aliasClassRepo);
         assertInstanceOf(PostgreSqlMetadataRepository.class, aliasClassRepo);
     }

@@ -13,12 +13,13 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import javafx.scene.input.Clipboard;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.DatabaseRegistry;
@@ -37,22 +38,22 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.TextField;
-import javafx.scene.input.KeyCode;
-
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
@@ -60,7 +61,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Paint;
-import org.kordamp.ikonli.javafx.FontIcon;
 
 public class SidebarController {
 
@@ -96,7 +96,6 @@ public class SidebarController {
 
     private final List<Table> cachedTables = new ArrayList<>();
     private final List<Table> cachedViews = new ArrayList<>();
-
 
     @FXML
     private VBox scriptsSection;
@@ -134,7 +133,6 @@ public class SidebarController {
     @FXML
     private Button clearScriptsSearchBtn;
 
-
     private boolean dbExpanded = true;
     private boolean scriptsExpanded = true;
 
@@ -163,7 +161,8 @@ public class SidebarController {
                     TreeItem<DatabaseTreeNode> selected = dbTreeView.getSelectionModel().getSelectedItem();
                     if (selected != null && selected.getValue() != null) {
                         DatabaseTreeNode node = selected.getValue();
-                        if ((node.type() == DatabaseTreeNode.NodeType.TABLE || node.type() == DatabaseTreeNode.NodeType.VIEW)
+                        if ((node.type() == DatabaseTreeNode.NodeType.TABLE
+                                || node.type() == DatabaseTreeNode.NodeType.VIEW)
                                 && node.payload() instanceof Table table) {
                             if (tableSelectHandler != null) {
                                 tableSelectHandler.accept(table);
@@ -202,17 +201,16 @@ public class SidebarController {
             scriptTreeView.setCellFactory(tv -> new ScriptFileTreeCell());
             scriptTreeView.setContextMenu(createEmptyAreaContextMenu());
 
-        if (scriptsSearchField != null) {
-            scriptsSearchField.textProperty().addListener((obs, oldVal, newVal) -> {
-                boolean hasText = newVal != null && !newVal.isBlank();
-                if (clearScriptsSearchBtn != null) {
-                    clearScriptsSearchBtn.setVisible(hasText);
-                    clearScriptsSearchBtn.setManaged(hasText);
-                }
-                refreshScripts();
-            });
-        }
-
+            if (scriptsSearchField != null) {
+                scriptsSearchField.textProperty().addListener((obs, oldVal, newVal) -> {
+                    boolean hasText = newVal != null && !newVal.isBlank();
+                    if (clearScriptsSearchBtn != null) {
+                        clearScriptsSearchBtn.setVisible(hasText);
+                        clearScriptsSearchBtn.setManaged(hasText);
+                    }
+                    refreshScripts();
+                });
+            }
 
             scriptTreeView.setOnMouseClicked(event -> {
                 if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) {
@@ -240,7 +238,8 @@ public class SidebarController {
                         event.consume();
                     }
                 } else if (event.isControlDown() && event.getCode() == KeyCode.V) {
-                    File targetDir = (file != null && file.isDirectory()) ? file : (file != null ? file.getParentFile() : getRootScriptsDir());
+                    File targetDir = (file != null && file.isDirectory()) ? file
+                            : (file != null ? file.getParentFile() : getRootScriptsDir());
                     pasteScripts(targetDir);
                     event.consume();
                 } else if (event.isControlDown() && event.getCode() == KeyCode.D) {
@@ -327,23 +326,31 @@ public class SidebarController {
         setupButtonHover(newScriptBtn);
         setupButtonHover(newFolderBtn);
         setupButtonHover(refreshScriptsBtn);
+        updateDatabaseTitle();
     }
 
     private void setupHeaderHover(HBox header) {
-        if (header == null) return;
-        header.setOnMouseEntered(e -> header.setStyle("-fx-background-color: #e4e4e7; -fx-cursor: hand; -fx-border-color: #d4d4d8; -fx-border-width: 0 0 1 0; -fx-padding: 6 8 6 8;"));
-        header.setOnMouseExited(e -> header.setStyle("-fx-background-color: #f4f4f5; -fx-cursor: hand; -fx-border-color: #e4e4e7; -fx-border-width: 0 0 1 0; -fx-padding: 6 8 6 8;"));
+        if (header == null)
+            return;
+        header.setOnMouseEntered(e -> header.setStyle(
+                "-fx-background-color: #e4e4e7; -fx-cursor: hand; -fx-border-color: #d4d4d8; -fx-border-width: 0 0 1 0; -fx-padding: 6 8 6 8;"));
+        header.setOnMouseExited(e -> header.setStyle(
+                "-fx-background-color: #f4f4f5; -fx-cursor: hand; -fx-border-color: #e4e4e7; -fx-border-width: 0 0 1 0; -fx-padding: 6 8 6 8;"));
     }
 
     private void setupButtonHover(Button btn) {
-        if (btn == null) return;
-        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: #d4d4d8; -fx-padding: 2 4 2 4; -fx-cursor: hand; -fx-background-radius: 3;"));
-        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: transparent; -fx-padding: 2 4 2 4; -fx-cursor: hand; -fx-background-radius: 3;"));
+        if (btn == null)
+            return;
+        btn.setOnMouseEntered(e -> btn.setStyle(
+                "-fx-background-color: #d4d4d8; -fx-padding: 2 4 2 4; -fx-cursor: hand; -fx-background-radius: 3;"));
+        btn.setOnMouseExited(e -> btn.setStyle(
+                "-fx-background-color: transparent; -fx-padding: 2 4 2 4; -fx-cursor: hand; -fx-background-radius: 3;"));
     }
 
     @FXML
     private void handleToggleDatabaseSection(MouseEvent event) {
-        if (isActionBtn(event.getTarget())) return;
+        if (isActionBtn(event.getTarget()))
+            return;
         dbExpanded = !dbExpanded;
         if (dbContentBox != null) {
             dbContentBox.setVisible(dbExpanded);
@@ -403,15 +410,13 @@ public class SidebarController {
         LazyDatabaseTreeItem tablesFolder = new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.TABLES_FOLDER, "Tables (" + displayTables.size() + ")"),
                 backgroundExecutor,
-                () -> displayTables.stream().map(this::buildTableNode).toList()
-        );
+                () -> displayTables.stream().map(this::buildTableNode).toList());
         tablesFolder.setExpanded(true);
 
         LazyDatabaseTreeItem viewsFolder = new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.VIEWS_FOLDER, "Views (" + displayViews.size() + ")"),
                 backgroundExecutor,
-                () -> displayViews.stream().map(this::buildViewNode).toList()
-        );
+                () -> displayViews.stream().map(this::buildViewNode).toList());
         if (hasFilter && !displayViews.isEmpty()) {
             viewsFolder.setExpanded(true);
         }
@@ -426,7 +431,8 @@ public class SidebarController {
 
     @FXML
     private void handleToggleScriptsSection(MouseEvent event) {
-        if (isActionBtn(event.getTarget())) return;
+        if (isActionBtn(event.getTarget()))
+            return;
         scriptsExpanded = !scriptsExpanded;
         if (scriptsContentBox != null) {
             scriptsContentBox.setVisible(scriptsExpanded);
@@ -466,7 +472,8 @@ public class SidebarController {
         if (target instanceof Node node) {
             Node current = node;
             while (current != null && current != dbHeader && current != scriptsHeader) {
-                if (current instanceof Button) return true;
+                if (current instanceof Button)
+                    return true;
                 current = current.getParent();
             }
         }
@@ -474,7 +481,12 @@ public class SidebarController {
     }
 
     public void initProject(Project project) {
-        if (project == null) return;
+        if (project == null)
+            return;
+        if (project.getDatabaseName() != null && !project.getDatabaseName().isBlank()) {
+            this.databaseName = project.getDatabaseName();
+            updateDatabaseTitle();
+        }
 
         Path projectDir = project.getDirectoryPath();
         if (projectDir != null) {
@@ -498,8 +510,7 @@ public class SidebarController {
                         project.getDatabaseName(),
                         project.getUsername(),
                         project.getPassword() != null && !project.getPassword().isEmpty(),
-                        project.getPassword()
-                );
+                        project.getPassword());
             }
 
             CompletableFuture.supplyAsync(() -> {
@@ -531,11 +542,36 @@ public class SidebarController {
         this.databaseProvider = provider;
         this.metadataRepository = repo;
         this.databaseName = (dbName != null && !dbName.isBlank()) ? dbName : "Database";
+        updateDatabaseTitle();
         refreshDatabase();
     }
 
     public void setDatabaseProvider(DatabaseProvider databaseProvider) {
         this.databaseProvider = databaseProvider;
+    }
+
+    private void updateDatabaseTitle() {
+        if (dbTitleLabel == null)
+            return;
+        String name = (databaseName != null && !databaseName.isBlank() && !databaseName.equalsIgnoreCase("Database"))
+                ? databaseName
+                : null;
+        if (name == null && metadataRepository != null) {
+            try {
+                Connection conn = metadataRepository.getConnection();
+                if (conn != null && conn.getCatalog() != null && !conn.getCatalog().isBlank()) {
+                    name = conn.getCatalog();
+                    this.databaseName = name;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        String text = name != null ? "DATABASE (" + name + ")" : "DATABASE";
+        if (Platform.isFxApplicationThread()) {
+            dbTitleLabel.setText(text);
+        } else {
+            Platform.runLater(() -> dbTitleLabel.setText(text));
+        }
     }
 
     public DatabaseProvider getDatabaseProvider() {
@@ -558,12 +594,12 @@ public class SidebarController {
     }
 
     public void refreshDatabase() {
-        if (dbTreeView == null) return;
+        if (dbTreeView == null)
+            return;
 
         if (metadataRepository == null) {
             TreeItem<DatabaseTreeNode> notConnected = new TreeItem<>(
-                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.EMPTY, "Not connected to database")
-            );
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.EMPTY, "Not connected to database"));
             dbTreeView.setRoot(notConnected);
             return;
         }
@@ -571,14 +607,14 @@ public class SidebarController {
         LazyDatabaseTreeItem rootItem = new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.DATABASE, databaseName),
                 backgroundExecutor,
-                this::loadDatabaseChildren
-        );
+                this::loadDatabaseChildren);
         dbTreeView.setRoot(rootItem);
         rootItem.setExpanded(true);
     }
 
     public void navigateToTableColumn(String tableName, String columnName) {
-        if (tableName == null || tableName.isBlank() || columnName == null || columnName.isBlank() || dbTreeView == null) {
+        if (tableName == null || tableName.isBlank() || columnName == null || columnName.isBlank()
+                || dbTreeView == null) {
             return;
         }
 
@@ -606,7 +642,8 @@ public class SidebarController {
         }
     }
 
-    private void navigateInSchemas(TreeItem<DatabaseTreeNode> root, String targetSchema, String targetTable, String targetColumn) {
+    private void navigateInSchemas(TreeItem<DatabaseTreeNode> root, String targetSchema, String targetTable,
+            String targetColumn) {
         for (TreeItem<DatabaseTreeNode> schemaItem : root.getChildren()) {
             if (schemaItem.getValue() != null && schemaItem.getValue().type() == DatabaseTreeNode.NodeType.SCHEMA) {
                 if (targetSchema == null || matchesIdentifier(schemaItem.getValue().name(), targetSchema)) {
@@ -662,7 +699,8 @@ public class SidebarController {
             Runnable searchColumn = () -> {
                 TreeItem<DatabaseTreeNode> columnsFolder = null;
                 for (TreeItem<DatabaseTreeNode> child : tableNode.getChildren()) {
-                    if (child.getValue() != null && child.getValue().type() == DatabaseTreeNode.NodeType.COLUMNS_FOLDER) {
+                    if (child.getValue() != null
+                            && child.getValue().type() == DatabaseTreeNode.NodeType.COLUMNS_FOLDER) {
                         columnsFolder = child;
                         break;
                     }
@@ -732,7 +770,8 @@ public class SidebarController {
 
     public void refreshScripts(File targetToExpand) {
         if (scriptTreeView == null || scriptsPath == null) {
-            if (scriptTreeView != null) scriptTreeView.setRoot(null);
+            if (scriptTreeView != null)
+                scriptTreeView.setRoot(null);
             return;
         }
 
@@ -770,7 +809,8 @@ public class SidebarController {
     }
 
     private void collectExpandedPaths(TreeItem<File> item, java.util.Set<String> expanded) {
-        if (item == null) return;
+        if (item == null)
+            return;
         if (item.isExpanded() && item.getValue() != null) {
             expanded.add(item.getValue().getAbsolutePath());
         }
@@ -780,7 +820,8 @@ public class SidebarController {
     }
 
     private void restoreExpandedPaths(TreeItem<File> item, java.util.Set<String> expanded) {
-        if (item == null) return;
+        if (item == null)
+            return;
         if (item.getValue() != null && expanded.contains(item.getValue().getAbsolutePath())) {
             item.setExpanded(true);
             for (TreeItem<File> child : item.getChildren()) {
@@ -875,7 +916,8 @@ public class SidebarController {
     }
 
     public void renameScriptFile(File file) {
-        if (file == null || !file.exists()) return;
+        if (file == null || !file.exists())
+            return;
 
         TextInputDialog dialog = new TextInputDialog(file.getName());
         dialog.setTitle("Rename");
@@ -910,7 +952,8 @@ public class SidebarController {
     }
 
     public void deleteScriptFile(File file) {
-        if (file == null || !file.exists()) return;
+        if (file == null || !file.exists())
+            return;
 
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
         alert.setTitle("Delete " + (file.isDirectory() ? "Folder" : "File"));
@@ -939,7 +982,8 @@ public class SidebarController {
     }
 
     private void deleteDirectoryRecursively(Path path) throws IOException {
-        if (!Files.exists(path)) return;
+        if (!Files.exists(path))
+            return;
         try (var stream = Files.walk(path)) {
             stream.sorted(Comparator.reverseOrder())
                     .forEach(p -> {
@@ -952,7 +996,8 @@ public class SidebarController {
     }
 
     public void revealInExplorer(File file) {
-        if (file == null || !file.exists()) return;
+        if (file == null || !file.exists())
+            return;
         try {
             String os = System.getProperty("os.name", "").toLowerCase();
             if (os.contains("win")) {
@@ -1009,8 +1054,7 @@ public class SidebarController {
                 new SeparatorMenuItem(),
                 revealItem,
                 new SeparatorMenuItem(),
-                refreshItem
-        );
+                refreshItem);
         return menu;
     }
 
@@ -1051,7 +1095,8 @@ public class SidebarController {
     }
 
     private TreeItem<File> createFilteredScriptNode(File file, String query) {
-        if (file == null || !file.exists()) return null;
+        if (file == null || !file.exists())
+            return null;
 
         boolean matchesName = file.getName().toLowerCase().contains(query);
 
@@ -1064,7 +1109,8 @@ public class SidebarController {
         boolean hasMatchingChild = false;
 
         if (files != null) {
-            Arrays.sort(files, Comparator.comparing(File::isFile).thenComparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+            Arrays.sort(files,
+                    Comparator.comparing(File::isFile).thenComparing(File::getName, String.CASE_INSENSITIVE_ORDER));
             for (File f : files) {
                 if (!f.isHidden() && !f.getName().startsWith(".")) {
                     TreeItem<File> childNode = createFilteredScriptNode(f, query);
@@ -1093,7 +1139,8 @@ public class SidebarController {
                     isFirst = false;
                     File[] files = getValue().listFiles();
                     if (files != null) {
-                        Arrays.sort(files, Comparator.comparing(File::isFile).thenComparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+                        Arrays.sort(files, Comparator.comparing(File::isFile).thenComparing(File::getName,
+                                String.CASE_INSENSITIVE_ORDER));
                         for (File f : files) {
                             if (!f.isHidden() && !f.getName().startsWith(".")) {
                                 super.getChildren().add(createScriptNode(f));
@@ -1143,8 +1190,7 @@ public class SidebarController {
                 LazyDatabaseTreeItem schemaItem = new LazyDatabaseTreeItem(
                         DatabaseTreeNode.of(DatabaseTreeNode.NodeType.SCHEMA, schema),
                         backgroundExecutor,
-                        () -> loadSchemaChildren(schema)
-                );
+                        () -> loadSchemaChildren(schema));
                 schemaItems.add(schemaItem);
                 if ("public".equalsIgnoreCase(schema) || schemas.size() == 1) {
                     Platform.runLater(() -> schemaItem.setExpanded(true));
@@ -1209,16 +1255,14 @@ public class SidebarController {
         LazyDatabaseTreeItem tablesFolder = new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.TABLES_FOLDER, "Tables (" + displayTables.size() + ")"),
                 backgroundExecutor,
-                () -> displayTables.stream().map(this::buildTableNode).toList()
-        );
+                () -> displayTables.stream().map(this::buildTableNode).toList());
         children.add(tablesFolder);
         Platform.runLater(() -> tablesFolder.setExpanded(true));
 
         LazyDatabaseTreeItem viewsFolder = new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.VIEWS_FOLDER, "Views (" + displayViews.size() + ")"),
                 backgroundExecutor,
-                () -> displayViews.stream().map(this::buildViewNode).toList()
-        );
+                () -> displayViews.stream().map(this::buildViewNode).toList());
         children.add(viewsFolder);
         if (hasFilter && !displayViews.isEmpty()) {
             Platform.runLater(() -> viewsFolder.setExpanded(true));
@@ -1272,16 +1316,14 @@ public class SidebarController {
         LazyDatabaseTreeItem tablesFolder = new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.TABLES_FOLDER, "Tables (" + displayTables.size() + ")"),
                 backgroundExecutor,
-                () -> displayTables.stream().map(t -> buildTableNode(schema, t)).toList()
-        );
+                () -> displayTables.stream().map(t -> buildTableNode(schema, t)).toList());
         children.add(tablesFolder);
         Platform.runLater(() -> tablesFolder.setExpanded(true));
 
         LazyDatabaseTreeItem viewsFolder = new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.VIEWS_FOLDER, "Views (" + displayViews.size() + ")"),
                 backgroundExecutor,
-                () -> displayViews.stream().map(v -> buildViewNode(schema, v)).toList()
-        );
+                () -> displayViews.stream().map(v -> buildViewNode(schema, v)).toList());
         children.add(viewsFolder);
         if (hasFilter && !displayViews.isEmpty()) {
             Platform.runLater(() -> viewsFolder.setExpanded(true));
@@ -1298,8 +1340,7 @@ public class SidebarController {
         return new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.TABLE, table.name(), null, table),
                 backgroundExecutor,
-                () -> loadTableDetails(schema, table.name())
-        );
+                () -> loadTableDetails(schema, table.name()));
     }
 
     private TreeItem<DatabaseTreeNode> buildViewNode(Table view) {
@@ -1310,8 +1351,7 @@ public class SidebarController {
         return new LazyDatabaseTreeItem(
                 DatabaseTreeNode.of(DatabaseTreeNode.NodeType.VIEW, view.name(), null, view),
                 backgroundExecutor,
-                () -> loadViewDetails(schema, view.name())
-        );
+                () -> loadViewDetails(schema, view.name()));
     }
 
     private List<TreeItem<DatabaseTreeNode>> loadTableDetails(String tableName) throws SQLException {
@@ -1336,8 +1376,7 @@ public class SidebarController {
         try {
             List<Column> columns = metadataRepository.listColumns(resolveDatabaseName(), schema, tableName);
             TreeItem<DatabaseTreeNode> columnsFolder = new TreeItem<>(
-                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.COLUMNS_FOLDER, "Columns (" + columns.size() + ")")
-            );
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.COLUMNS_FOLDER, "Columns (" + columns.size() + ")"));
             for (Column col : columns) {
                 boolean isPk = col.primaryKey();
                 ForeignKey fk = fkMap.get(col.name().toLowerCase());
@@ -1354,82 +1393,83 @@ public class SidebarController {
                     nodeType = DatabaseTreeNode.NodeType.COLUMN;
                 }
 
-                String baseSubtitle = col.typeName() + (col.size() > 0 ? "(" + col.size() + ")" : "") + (col.nullable() ? " NULL" : " NOT NULL");
+                String baseSubtitle = col.typeName() + (col.size() > 0 ? "(" + col.size() + ")" : "")
+                        + (col.nullable() ? " NULL" : " NOT NULL");
                 String subtitle = isFk
                         ? baseSubtitle + " [FK -> " + fk.referencedTable() + "." + fk.referencedColumn() + "]"
                         : baseSubtitle;
 
                 Object payload = isFk ? fk : col;
                 columnsFolder.getChildren().add(new TreeItem<>(
-                        DatabaseTreeNode.of(nodeType, col.name(), subtitle, payload)
-                ));
+                        DatabaseTreeNode.of(nodeType, col.name(), subtitle, payload)));
             }
             details.add(columnsFolder);
         } catch (Exception e) {
-            details.add(new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Columns: " + e.getMessage())));
+            details.add(
+                    new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Columns: " + e.getMessage())));
         }
 
         try {
             TreeItem<DatabaseTreeNode> fksFolder = new TreeItem<>(
-                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.FKS_FOLDER, "Foreign Keys (" + fks.size() + ")")
-            );
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.FKS_FOLDER, "Foreign Keys (" + fks.size() + ")"));
             for (ForeignKey fk : fks) {
                 String subtitle = fk.column() + " -> " + fk.referencedTable() + "(" + fk.referencedColumn() + ")";
                 fksFolder.getChildren().add(new TreeItem<>(
-                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.FOREIGN_KEY, fk.name(), subtitle, fk)
-                ));
+                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.FOREIGN_KEY, fk.name(), subtitle, fk)));
             }
             details.add(fksFolder);
         } catch (Exception e) {
-            details.add(new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Foreign Keys: " + e.getMessage())));
+            details.add(new TreeItem<>(
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Foreign Keys: " + e.getMessage())));
         }
 
         try {
-            List<ForeignKey> exportedKeys = metadataRepository.listExportedKeys(resolveDatabaseName(), schema, tableName);
+            List<ForeignKey> exportedKeys = metadataRepository.listExportedKeys(resolveDatabaseName(), schema,
+                    tableName);
             TreeItem<DatabaseTreeNode> refsFolder = new TreeItem<>(
-                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.REFERENCES_FOLDER, "References (" + exportedKeys.size() + ")")
-            );
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.REFERENCES_FOLDER,
+                            "References (" + exportedKeys.size() + ")"));
             for (ForeignKey ref : exportedKeys) {
                 String subtitle = ref.referencedTable() + "(" + ref.column() + ") -> " + ref.referencedColumn();
                 refsFolder.getChildren().add(new TreeItem<>(
-                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.INBOUND_FOREIGN_KEY, ref.name(), subtitle, ref)
-                ));
+                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.INBOUND_FOREIGN_KEY, ref.name(), subtitle, ref)));
             }
             details.add(refsFolder);
         } catch (Exception e) {
-            details.add(new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "References: " + e.getMessage())));
+            details.add(new TreeItem<>(
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "References: " + e.getMessage())));
         }
 
         try {
             List<Index> indexes = metadataRepository.listIndexes(resolveDatabaseName(), schema, tableName);
             TreeItem<DatabaseTreeNode> indexesFolder = new TreeItem<>(
-                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.INDEXES_FOLDER, "Indexes (" + indexes.size() + ")")
-            );
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.INDEXES_FOLDER, "Indexes (" + indexes.size() + ")"));
             for (Index idx : indexes) {
-                String subtitle = (idx.columnName() != null ? idx.columnName() : "") + (idx.unique() ? " [UNIQUE]" : "");
+                String subtitle = (idx.columnName() != null ? idx.columnName() : "")
+                        + (idx.unique() ? " [UNIQUE]" : "");
                 indexesFolder.getChildren().add(new TreeItem<>(
-                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.INDEX, idx.name(), subtitle, idx)
-                ));
+                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.INDEX, idx.name(), subtitle, idx)));
             }
             details.add(indexesFolder);
         } catch (Exception e) {
-            details.add(new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Indexes: " + e.getMessage())));
+            details.add(
+                    new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Indexes: " + e.getMessage())));
         }
 
         try {
             List<Constraint> constraints = metadataRepository.listConstraints(resolveDatabaseName(), schema, tableName);
             TreeItem<DatabaseTreeNode> constraintsFolder = new TreeItem<>(
-                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.CONSTRAINTS_FOLDER, "Constraints (" + constraints.size() + ")")
-            );
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.CONSTRAINTS_FOLDER,
+                            "Constraints (" + constraints.size() + ")"));
             for (Constraint c : constraints) {
                 String subtitle = c.type() + (c.definition() != null ? ": " + c.definition() : "");
                 constraintsFolder.getChildren().add(new TreeItem<>(
-                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.CONSTRAINT, c.name(), subtitle, c)
-                ));
+                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.CONSTRAINT, c.name(), subtitle, c)));
             }
             details.add(constraintsFolder);
         } catch (Exception e) {
-            details.add(new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Constraints: " + e.getMessage())));
+            details.add(new TreeItem<>(
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Constraints: " + e.getMessage())));
         }
 
         return details;
@@ -1444,17 +1484,16 @@ public class SidebarController {
         try {
             List<Column> columns = metadataRepository.listColumns(resolveDatabaseName(), schema, viewName);
             TreeItem<DatabaseTreeNode> columnsFolder = new TreeItem<>(
-                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.COLUMNS_FOLDER, "Columns (" + columns.size() + ")")
-            );
+                    DatabaseTreeNode.of(DatabaseTreeNode.NodeType.COLUMNS_FOLDER, "Columns (" + columns.size() + ")"));
             for (Column col : columns) {
                 String subtitle = col.typeName() + (col.size() > 0 ? "(" + col.size() + ")" : "");
                 columnsFolder.getChildren().add(new TreeItem<>(
-                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.COLUMN, col.name(), subtitle, col)
-                ));
+                        DatabaseTreeNode.of(DatabaseTreeNode.NodeType.COLUMN, col.name(), subtitle, col)));
             }
             details.add(columnsFolder);
         } catch (Exception e) {
-            details.add(new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Columns: " + e.getMessage())));
+            details.add(
+                    new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Columns: " + e.getMessage())));
         }
         return details;
     }
@@ -1725,7 +1764,8 @@ public class SidebarController {
         return movedAny;
     }
 
-    private boolean moveDirectoryContents(File sourceDir, File targetDir, boolean isInternal, ConflictResolutionContext context) {
+    private boolean moveDirectoryContents(File sourceDir, File targetDir, boolean isInternal,
+            ConflictResolutionContext context) {
         if (!targetDir.exists()) {
             targetDir.mkdirs();
         }
@@ -1760,7 +1800,8 @@ public class SidebarController {
         return movedAny;
     }
 
-    private boolean moveSingleFile(File sourceFile, File targetDir, boolean isInternal, ConflictResolutionContext context) {
+    private boolean moveSingleFile(File sourceFile, File targetDir, boolean isInternal,
+            ConflictResolutionContext context) {
         if (sourceFile == null || !sourceFile.exists() || targetDir == null) {
             return false;
         }
@@ -1858,9 +1899,11 @@ public class SidebarController {
     }
 
     private boolean containsFolders(List<File> files) {
-        if (files == null) return false;
+        if (files == null)
+            return false;
         for (File f : files) {
-            if (f != null && f.isDirectory()) return true;
+            if (f != null && f.isDirectory())
+                return true;
         }
         return false;
     }
@@ -1873,7 +1916,8 @@ public class SidebarController {
         ScriptFileTreeCell() {
             container.setAlignment(Pos.CENTER_LEFT);
             icon.setIconSize(12);
-            nameLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #27272a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
+            nameLabel.setStyle(
+                    "-fx-font-size: 12px; -fx-text-fill: #27272a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
             container.getChildren().addAll(icon, nameLabel);
 
             setOnDragDetected(event -> {
@@ -1935,7 +1979,8 @@ public class SidebarController {
             nameLabel.setText(file.getName());
 
             if (file.isDirectory()) {
-                icon.setIconLiteral(getTreeItem() != null && getTreeItem().isExpanded() ? "fas-folder-open" : "fas-folder");
+                icon.setIconLiteral(
+                        getTreeItem() != null && getTreeItem().isExpanded() ? "fas-folder-open" : "fas-folder");
                 icon.setIconColor(Paint.valueOf("#d97706"));
             } else if (file.getName().toLowerCase().endsWith(".sql")) {
                 icon.setIconLiteral("fas-file-code");
@@ -1984,21 +2029,20 @@ public class SidebarController {
             menu.setOnShowing(e -> pasteItem.setDisable(!hasClipboardContent()));
 
             menu.getItems().addAll(
-                newScriptItem,
-                newFolderItem,
-                new SeparatorMenuItem(),
-                cutItem,
-                copyItem,
-                pasteItem,
-                duplicateItem,
-                new SeparatorMenuItem(),
-                renameItem,
-                deleteItem,
-                new SeparatorMenuItem(),
-                revealItem,
-                new SeparatorMenuItem(),
-                refreshItem
-            );
+                    newScriptItem,
+                    newFolderItem,
+                    new SeparatorMenuItem(),
+                    cutItem,
+                    copyItem,
+                    pasteItem,
+                    duplicateItem,
+                    new SeparatorMenuItem(),
+                    renameItem,
+                    deleteItem,
+                    new SeparatorMenuItem(),
+                    revealItem,
+                    new SeparatorMenuItem(),
+                    refreshItem);
             setContextMenu(menu);
         }
     }

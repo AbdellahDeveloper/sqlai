@@ -67,6 +67,49 @@ public class MetadataRepository {
         return systemSchemas.stream().anyMatch(s -> s.equalsIgnoreCase(name));
     }
 
+    public String getCurrentSchema() {
+        try {
+            return conn.getSchema();
+        } catch (SQLException | AbstractMethodError ignored) {
+            return null;
+        }
+    }
+
+    public Map<String, List<String>> getCompletionSchema() throws SQLException {
+        Map<String, List<String>> schema = new LinkedHashMap<>();
+        String catalog = supportsSchemas() ? null : resolveCatalog(null);
+        String currentSchema = supportsSchemas() ? getCurrentSchema() : null;
+        try (ResultSet rs = meta().getColumns(catalog, currentSchema, "%", "%")) {
+            while (rs.next()) {
+                schema.computeIfAbsent(rs.getString("TABLE_NAME"), k -> new ArrayList<>())
+                        .add(rs.getString("COLUMN_NAME"));
+            }
+        }
+        return schema;
+    }
+
+    public Map<String, List<String>> getCompletionDatabases() throws SQLException {
+        Map<String, List<String>> databases = new LinkedHashMap<>();
+        if (supportsSchemas()) {
+            List<String> schemas = listSchemas(null, false);
+            for (String s : schemas) {
+                List<String> tableNames = listTables(null, s).stream()
+                        .map(Table::name)
+                        .toList();
+                databases.put(s, tableNames);
+            }
+        } else {
+            List<String> dbs = listDatabases(false);
+            for (String db : dbs) {
+                List<String> tableNames = listTables(db, null).stream()
+                        .map(Table::name)
+                        .toList();
+                databases.put(db, tableNames);
+            }
+        }
+        return databases;
+    }
+
     public boolean supportsSchemas() {
         return false;
     }

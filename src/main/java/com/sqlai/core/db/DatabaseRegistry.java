@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.sqlai.core.db.provider.MySqlProvider;
-import com.sqlai.core.db.provider.ProstgreSqlProvider;
+import com.sqlai.core.db.provider.PostgreSqlProvider;
 
 public final class DatabaseRegistry {
 
@@ -15,13 +15,15 @@ public final class DatabaseRegistry {
 
     static {
         register(new MySqlProvider());
-        register(new ProstgreSqlProvider());
+        register(new PostgreSqlProvider());
     }
 
-    private DatabaseRegistry() {}
+    private DatabaseRegistry() {
+    }
 
     public static void register(DatabaseProvider provider) {
-        if (provider != null) REGISTRY.put(provider.getId().toLowerCase(), provider);
+        if (provider != null)
+            REGISTRY.put(provider.getId().toLowerCase(), provider);
 
     }
 
@@ -30,12 +32,14 @@ public final class DatabaseRegistry {
     }
 
     public static Optional<DatabaseProvider> getById(String id) {
-        if (id == null) return Optional.empty();
+        if (id == null)
+            return Optional.empty();
         return Optional.ofNullable(REGISTRY.get(id.toLowerCase()));
     }
 
     public static Optional<DatabaseProvider> getByDisplayName(String displayName) {
-        if (displayName == null) return Optional.empty();
+        if (displayName == null)
+            return Optional.empty();
         return REGISTRY.values().stream().filter(p -> p.getDisplayName().equalsIgnoreCase(displayName)).findFirst();
     }
 }
