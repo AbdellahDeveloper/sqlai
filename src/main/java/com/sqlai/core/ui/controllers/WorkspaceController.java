@@ -1,6 +1,27 @@
 package com.sqlai.core.ui.controllers;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+import javafx.event.Event;
+import javafx.event.EventHandler;
+import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
@@ -29,6 +50,7 @@ import javafx.collections.ListChangeListener;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -97,7 +119,17 @@ public class WorkspaceController {
 	@FXML
 	private HBox editorActions;
 
-	private SqlCompletionProvider sqlCompletion;
+	private final TabPane scriptTabPane = new TabPane();
+	private final List<SqlCompletionProvider> completionProviders = new ArrayList<>();
+	private Map<String, List<String>> cachedSchema;
+	private Map<String, List<String>> cachedDatabases;
+	private final ScheduledExecutorService autoSaveExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+		Thread t = new Thread(r, "sql-auto-saver");
+		t.setDaemon(true);
+		return t;
+	});
+	private final Map<Path, ScheduledFuture<?>> pendingSaves = new ConcurrentHashMap<>();
+	private final Set<Scene> registeredShortcutScenes = Collections.newSetFromMap(new WeakHashMap<>());
 	private Project project;
 
 	private Tab draggedTab;
@@ -116,13 +148,6 @@ public class WorkspaceController {
 
 	@FXML
 	private void initialize() {
-		MonacoFX monacoFX = new MonacoFX();
-		monacoFX.getEditor().setCurrentLanguage("sql");
-		sqlCompletion = new SqlCompletionProvider(monacoFX.getWebEngine());
-		sqlCompletion.install();
-		SqlRunGutter runGutter = new SqlRunGutter(monacoFX.getWebEngine(), this::runScript);
-		runGutter.install();
-
 		Button runButton = new Button();
 		runButton.setStyle("-fx-background-color: transparent;");
 		runButton.setOnMouseEntered(
@@ -132,8 +157,28 @@ public class WorkspaceController {
 		runButton.setTooltip(new Tooltip("Run"));
 		runButton.visibleProperty().bind(sqlEditorTab.selectedProperty());
 		editorActions.getChildren().add(runButton);
-		sqlEditorTab.setContent(monacoFX);
-		runButton.setOnAction(e -> runScript(monacoFX.getEditor().getDocument().textProperty().get()));
+
+		scriptTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
+		sqlEditorTab.setContent(scriptTabPane);
+		runButton.setOnAction(e -> {
+			Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
+			if (selected != null && selected.getContent() instanceof MonacoFX fx) {
+				runScript(fx.getEditor().getDocument().getText());
+			}
+		});
+
+		if (sidebarViewController != null) {
+			sidebarViewController.setOnFileOpen(this::openScriptFile);
+		}
+
+		editorPane.sceneProperty().addListener((obs, oldScene, newScene) -> {
+			if (newScene != null) {
+				setupKeyShortcuts(newScene);
+			}
+		});
+		if (editorPane.getScene() != null) {
+			setupKeyShortcuts(editorPane.getScene());
+		}
 
 		registerTabVisibility(navigatorPane, navigatorTab, navigatorTabMenuItem);
 		registerTabVisibility(editorPane, tableViewTab, tableViewTabMenuItem);
@@ -144,6 +189,7 @@ public class WorkspaceController {
 
 		for (TabPane pane : getDockPanes()) {
 			pane.getTabs().addListener((ListChangeListener<Tab>) change -> Platform.runLater(this::syncWorkspaceState));
+			pane.skinProperty().addListener((obs, oldSkin, newSkin) -> Platform.runLater(this::refreshDragBindings));
 			pane.setOnDragOver(this::handleDragOver);
 			pane.setOnDragDropped(this::handleDragDropped);
 		}
@@ -165,6 +211,7 @@ public class WorkspaceController {
 		}
 		setProject(project);
 		if (sidebarViewController != null) {
+			sidebarViewController.setOnFileOpen(this::openScriptFile);
 			sidebarViewController.initProject(project);
 		}
 	}
@@ -212,8 +259,6 @@ public class WorkspaceController {
 						project.getUsername(), !project.getPassword().isEmpty(), project.getPassword());
 	}
 
-	// Charge tables, colonnes et bases en arrière-plan, puis les envoie à
-	// l'autocomplétion
 	public void refreshCompletionMetadata() {
 		if (project == null) {
 			return;
@@ -231,8 +276,12 @@ public class WorkspaceController {
 				Map<String, List<String>> databases = repo.getCompletionDatabases();
 
 				Platform.runLater(() -> {
-					sqlCompletion.setSchema(schema);
-					sqlCompletion.setDatabases(databases);
+					cachedSchema = schema;
+					cachedDatabases = databases;
+					for (SqlCompletionProvider cp : completionProviders) {
+						cp.setSchema(schema);
+						cp.setDatabases(databases);
+					}
 				});
 			} catch (SQLException ex) {
 				AlertNotificationService.getInstance().show(NotificationType.ERROR, ex.getMessage(), ex);
@@ -240,6 +289,147 @@ public class WorkspaceController {
 		}, "sql-metadata-thread");
 		thread.setDaemon(true);
 		thread.start();
+	}
+
+	public void openScriptFile(File file) {
+		if (file == null || !file.isFile()) {
+			return;
+		}
+
+		Path path = file.toPath().toAbsolutePath().normalize();
+		for (Tab tab : scriptTabPane.getTabs()) {
+			if (path.equals(tab.getUserData())) {
+				scriptTabPane.getSelectionModel().select(tab);
+				TabPane containingPane = findContainingPane(sqlEditorTab);
+				if (containingPane != null) {
+					if (!containingPane.getTabs().contains(sqlEditorTab)) {
+						sqlEditorTabMenuItem.setSelected(true);
+					}
+					containingPane.getSelectionModel().select(sqlEditorTab);
+				}
+				return;
+			}
+		}
+
+		Tab tab = new Tab(file.getName());
+		tab.setUserData(path);
+		tab.setClosable(true);
+		FontIcon icon = new FontIcon(FontAwesomeSolid.FILE_CODE);
+		icon.setIconSize(12);
+		tab.setGraphic(icon);
+
+		MonacoFX monacoFX = new MonacoFX();
+		monacoFX.getEditor().setCurrentLanguage("sql");
+
+		SqlCompletionProvider cp = new SqlCompletionProvider(monacoFX.getWebEngine());
+		cp.install();
+		if (cachedSchema != null) {
+			cp.setSchema(cachedSchema);
+		}
+		if (cachedDatabases != null) {
+			cp.setDatabases(cachedDatabases);
+		}
+		completionProviders.add(cp);
+
+		SqlRunGutter runGutter = new SqlRunGutter(monacoFX.getWebEngine(), this::runScript);
+		runGutter.install();
+
+		String content = "";
+		try {
+			if (Files.exists(path)) {
+				content = Files.readString(path, StandardCharsets.UTF_8);
+			}
+		} catch (IOException ignored) {
+		}
+
+		monacoFX.getEditor().getDocument().setText(content);
+
+		AtomicBoolean readyToSave = new AtomicBoolean(false);
+		monacoFX.getEditor().getDocument().textProperty().addListener((obs, oldVal, newVal) -> {
+			if (!readyToSave.get() || newVal == null) {
+				return;
+			}
+			scheduleAutoSave(path, newVal);
+		});
+		Platform.runLater(() -> readyToSave.set(true));
+
+		tab.setOnCloseRequest(e -> saveImmediately(path, monacoFX.getEditor().getDocument().getText()));
+		tab.setOnClosed(e -> completionProviders.remove(cp));
+
+		tab.setContent(monacoFX);
+		scriptTabPane.getTabs().add(tab);
+		scriptTabPane.getSelectionModel().select(tab);
+
+		TabPane containingPane = findContainingPane(sqlEditorTab);
+		if (containingPane != null) {
+			if (!containingPane.getTabs().contains(sqlEditorTab)) {
+				sqlEditorTabMenuItem.setSelected(true);
+			}
+			containingPane.getSelectionModel().select(sqlEditorTab);
+		}
+	}
+
+	private void scheduleAutoSave(Path path, String text) {
+		ScheduledFuture<?> existing = pendingSaves.get(path);
+		if (existing != null) {
+			existing.cancel(false);
+		}
+		ScheduledFuture<?> task = autoSaveExecutor.schedule(() -> {
+			try {
+				if (path.getParent() != null && !Files.exists(path.getParent())) {
+					Files.createDirectories(path.getParent());
+				}
+				Files.writeString(path, text, StandardCharsets.UTF_8);
+			} catch (IOException ignored) {
+			} finally {
+				pendingSaves.remove(path);
+			}
+		}, 500, TimeUnit.MILLISECONDS);
+		pendingSaves.put(path, task);
+	}
+
+	private void saveImmediately(Path path, String text) {
+		ScheduledFuture<?> existing = pendingSaves.remove(path);
+		if (existing != null) {
+			existing.cancel(false);
+		}
+		autoSaveExecutor.execute(() -> {
+			try {
+				if (path.getParent() != null && !Files.exists(path.getParent())) {
+					Files.createDirectories(path.getParent());
+				}
+				Files.writeString(path, text, StandardCharsets.UTF_8);
+			} catch (IOException ignored) {
+			}
+		});
+	}
+
+	private void setupKeyShortcuts(Scene scene) {
+		if (scene == null || !registeredShortcutScenes.add(scene)) {
+			return;
+		}
+		scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+			if (new KeyCodeCombination(KeyCode.W, KeyCombination.SHORTCUT_DOWN).match(event)
+					|| new KeyCodeCombination(KeyCode.W, KeyCombination.CONTROL_DOWN).match(event)) {
+				closeCurrentSelectedScript();
+				event.consume();
+			}
+		});
+	}
+
+	public void closeCurrentSelectedScript() {
+		Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
+		if (selected == null) {
+			return;
+		}
+		if (selected.getOnCloseRequest() != null) {
+			selected.getOnCloseRequest().handle(new Event(Tab.TAB_CLOSE_REQUEST_EVENT));
+		}
+		EventHandler<Event> closedHandler = selected.getOnClosed();
+		scriptTabPane.getTabs().remove(selected);
+		if (closedHandler != null) {
+			closedHandler.handle(new Event(Tab.CLOSED_EVENT));
+		}
 	}
 
 	private void setTabVisible(Tab tab, boolean visible) {
@@ -282,14 +472,44 @@ public class WorkspaceController {
 	}
 
 	private void bindDragHandles(TabPane pane) {
-		List<Node> tabHeaders = new ArrayList<>(pane.lookupAll(".tab"));
-		tabHeaders.sort(Comparator.comparingDouble(node -> node.getBoundsInParent().getMinX()));
-
-		List<Tab> tabs = pane.getTabs();
-		int count = Math.min(tabHeaders.size(), tabs.size());
-		for (int i = 0; i < count; i++) {
-			Node header = tabHeaders.get(i);
-			Tab tab = tabs.get(i);
+		Node ownHeaderArea = null;
+		for (Node child : pane.getChildrenUnmodifiable()) {
+			if (child.getStyleClass().contains("tab-header-area")) {
+				ownHeaderArea = child;
+				break;
+			}
+		}
+		if (!(ownHeaderArea instanceof javafx.scene.Parent headerParent)) {
+			return;
+		}
+		Node headersRegion = null;
+		for (Node child : headerParent.getChildrenUnmodifiable()) {
+			if (child.getStyleClass().contains("headers-region")) {
+				headersRegion = child;
+				break;
+			}
+		}
+		if (!(headersRegion instanceof javafx.scene.Parent hrParent)) {
+			return;
+		}
+		for (Node header : hrParent.getChildrenUnmodifiable()) {
+			if (!header.getStyleClass().contains("tab")) {
+				continue;
+			}
+			Label label = (Label) header.lookup(".tab-label");
+			String labelText = label != null ? label.getText() : null;
+			Tab matchingTab = null;
+			for (Tab tab : pane.getTabs()) {
+				if ((labelText != null && labelText.equals(tab.getText()))
+						|| (header.getId() != null && header.getId().equals(tab.getId()))) {
+					matchingTab = tab;
+					break;
+				}
+			}
+			if (matchingTab == null || !isDockableTab(matchingTab)) {
+				continue;
+			}
+			Tab tab = matchingTab;
 			header.setUserData(tab);
 			header.setOnDragDetected(event -> startDragForTab(pane, tab, header));
 			header.setOnDragDone(event -> {
@@ -301,7 +521,7 @@ public class WorkspaceController {
 	}
 
 	private void startDragForTab(TabPane sourcePane, Tab tab, Node header) {
-		if (tab == sqlEditorTab) {
+		if (!isDockableTab(tab)) {
 			return;
 		}
 		draggedTab = tab;
@@ -313,7 +533,7 @@ public class WorkspaceController {
 	}
 
 	private void handleDragOver(javafx.scene.input.DragEvent event) {
-		if (draggedTab != null && event.getGestureSource() != null) {
+		if (draggedTab != null && isDockableTab(draggedTab) && event.getGestureSource() != null) {
 			event.acceptTransferModes(TransferMode.MOVE);
 		}
 		event.consume();
@@ -321,7 +541,7 @@ public class WorkspaceController {
 
 	private void handleDragDropped(javafx.scene.input.DragEvent event) {
 		boolean success = false;
-		if (draggedTab != null) {
+		if (draggedTab != null && isDockableTab(draggedTab)) {
 			TabPane targetPane = (TabPane) event.getSource();
 			TabPane sourcePane = findContainingPane(draggedTab);
 			if (sourcePane == null) {
@@ -343,6 +563,11 @@ public class WorkspaceController {
 		event.setDropCompleted(success);
 		event.consume();
 		Platform.runLater(this::syncWorkspaceState);
+	}
+
+	private boolean isDockableTab(Tab tab) {
+		return tab != null && (tab == navigatorTab || tab == tableViewTab || tab == sqlEditorTab
+				|| tab == aiAssistantTab || tab == terminalTab || tab == logTab);
 	}
 
 	private TabPane findContainingPane(Tab tab) {

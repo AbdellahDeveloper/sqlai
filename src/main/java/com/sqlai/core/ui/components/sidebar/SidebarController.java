@@ -157,7 +157,7 @@ public class SidebarController {
             dbTreeView.setShowRoot(false);
             dbTreeView.setCellFactory(tv -> new DatabaseTreeCell(this::navigateToTableColumn));
             dbTreeView.setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) {
+                if (event.getButton() == MouseButton.PRIMARY) {
                     TreeItem<DatabaseTreeNode> selected = dbTreeView.getSelectionModel().getSelectedItem();
                     if (selected != null && selected.getValue() != null) {
                         DatabaseTreeNode node = selected.getValue();
@@ -212,8 +212,16 @@ public class SidebarController {
                 });
             }
 
+            scriptTreeView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+                if (newVal != null && newVal.getValue() != null && newVal.getValue().isFile()) {
+                    if (fileOpenHandler != null) {
+                        fileOpenHandler.accept(newVal.getValue());
+                    }
+                }
+            });
+
             scriptTreeView.setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) {
+                if (event.getButton() == MouseButton.PRIMARY) {
                     TreeItem<File> selected = scriptTreeView.getSelectionModel().getSelectedItem();
                     if (selected != null && selected.getValue() != null && selected.getValue().isFile()) {
                         if (fileOpenHandler != null) {
@@ -227,7 +235,12 @@ public class SidebarController {
                 TreeItem<File> selected = scriptTreeView.getSelectionModel().getSelectedItem();
                 File file = selected != null ? selected.getValue() : null;
 
-                if (event.isControlDown() && event.getCode() == KeyCode.C) {
+                if (event.getCode() == KeyCode.ENTER) {
+                    if (file != null && file.isFile() && fileOpenHandler != null) {
+                        fileOpenHandler.accept(file);
+                        event.consume();
+                    }
+                } else if (event.isControlDown() && event.getCode() == KeyCode.C) {
                     if (file != null) {
                         copyScriptFilesToClipboard(List.of(file), false);
                         event.consume();
