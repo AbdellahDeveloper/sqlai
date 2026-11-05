@@ -61,4 +61,44 @@ class SqlStatementSplitterTest {
         assertEquals(0, SqlStatementSplitter.split(null).size());
         assertEquals(0, SqlStatementSplitter.split("  \n -- rien\n").size());
     }
+
+    @Test
+    void procedureWithBeginEndIsASingleStatement() {
+        List<SqlStatement> r = SqlStatementSplitter.split(
+                "CREATE PROCEDURE p()\nBEGIN\n  SELECT 1 AS un;\n  SELECT 2 AS deux;\nEND;\nCALL p();");
+
+        assertEquals(2, r.size());
+        assertEquals(1, r.get(0).startLine());
+        assertEquals("CREATE PROCEDURE p()\nBEGIN\n  SELECT 1 AS un;\n  SELECT 2 AS deux;\nEND",
+                r.get(0).text());
+        assertEquals("CALL p()", r.get(1).text());
+        assertEquals(6, r.get(1).startLine());
+    }
+
+    @Test
+    void nestedBlocksInsideRoutineAreNotSplit() {
+        List<SqlStatement> r = SqlStatementSplitter.split(
+                "CREATE PROCEDURE p(IN x INT)\nBEGIN\n  IF x > 1 THEN\n    SET @a = 1;\n  END IF;\n"
+                        + "  DROP TABLE IF EXISTS tmp;\n  SELECT IF(x > 0, 'p', 'n');\nEND;\nSELECT 99;");
+
+        assertEquals(2, r.size());
+        assertEquals("SELECT 99", r.get(1).text());
+    }
+
+    @Test
+    void createTableIsNotTreatedAsARoutine() {
+        List<SqlStatement> r = SqlStatementSplitter.split(
+                "CREATE TABLE IF NOT EXISTS t (event INT);\nSELECT 1;");
+
+        assertEquals(2, r.size());
+    }
+
+    @Test
+    void postgresDollarQuotedBodyIsASingleStatement() {
+        List<SqlStatement> r = SqlStatementSplitter.split(
+                "CREATE FUNCTION f() RETURNS int AS $$\nBEGIN\n  RETURN 1;\nEND;\n$$ LANGUAGE plpgsql;\nSELECT f();");
+
+        assertEquals(2, r.size());
+        assertEquals("SELECT f()", r.get(1).text());
+    }
 }

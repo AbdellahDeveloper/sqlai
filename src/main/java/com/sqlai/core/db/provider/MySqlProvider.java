@@ -48,7 +48,7 @@ public class MySqlProvider implements DatabaseProvider {
             return DriverManager.getConnection(config.getConnectionString());
         }
         String db = config.getDatabase() != null ? config.getDatabase() : "";
-        String url = "jdbc:mysql://" + config.getHost() + ":" + config.getPort() + "/" + db;
+        String url = "jdbc:mysql://" + config.getHost() + ":" + config.getPort() + "/" + db + "?allowMultiQueries=true";
         return DriverManager.getConnection(url, config.getUsername(), config.getPassword());
     }
 
