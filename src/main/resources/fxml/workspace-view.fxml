@@ -8,6 +8,8 @@
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.HBox?>
 
 <BorderPane prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.sqlai.core.ui.controllers.WorkspaceController">
 	<top>
@@ -43,20 +45,25 @@
 							</tabs>
 						</TabPane>
 
-						<TabPane fx:id="editorPane" tabClosingPolicy="UNAVAILABLE" prefWidth="520.0">
-							<tabs>
-								<Tab fx:id="tableViewTab" text="Table View">
-									<content>
-										<AnchorPane />
-									</content>
-								</Tab>
-								<Tab fx:id="sqlEditorTab" text="SQL Editor">
-									<content>
-										<AnchorPane />
-									</content>
-								</Tab>
-							</tabs>
-						</TabPane>
+						<StackPane>
+							<TabPane fx:id="editorPane" tabClosingPolicy="UNAVAILABLE" prefWidth="520.0">
+								<tabs>
+									<Tab fx:id="tableViewTab" text="Table View">
+										<content>
+											<AnchorPane />
+										</content>
+									</Tab>
+									<Tab fx:id="sqlEditorTab" text="SQL Editor">
+										<content>
+											<AnchorPane />
+										</content>
+									</Tab>
+								</tabs>
+							</TabPane>
+							
+							<HBox fx:id="editorActions" StackPane.alignment="TOP_RIGHT"
+								pickOnBounds="false" maxWidth="-Infinity" maxHeight="-Infinity" />
+						</StackPane>
 
 						<TabPane fx:id="aiAssistantPane" tabClosingPolicy="UNAVAILABLE" prefWidth="220.0">
 							<tabs>

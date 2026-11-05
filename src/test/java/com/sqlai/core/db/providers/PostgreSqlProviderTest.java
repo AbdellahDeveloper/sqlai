@@ -17,7 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.sqlai.core.db.dto.ConnectionConfig;
-import com.sqlai.core.db.provider.ProstgreSqlProvider;
+import com.sqlai.core.db.provider.PostgreSqlProvider;
 
 class PostgreSqlProviderTest {
 
@@ -27,39 +27,39 @@ class PostgreSqlProviderTest {
     private static final String USERNAME = "sqlai";
     private static final String PASSWORD = "sqlai";
 
-    private ProstgreSqlProvider provider;
+    private PostgreSqlProvider provider;
 
     @BeforeEach
     void setUp() {
-        provider = new ProstgreSqlProvider();
+        provider = new PostgreSqlProvider();
     }
 
     @Test
-    @DisplayName("Test ProstgreSqlProvider getId")
+    @DisplayName("Test PostgreSqlProvider getId")
     void testGetId() {
         assertEquals("postgresql", provider.getId());
     }
 
     @Test
-    @DisplayName("Test ProstgreSqlProvider getDisplayName")
+    @DisplayName("Test PostgreSqlProvider getDisplayName")
     void testGetDisplayName() {
         assertEquals("PostgreSQL", provider.getDisplayName());
     }
 
     @Test
-    @DisplayName("Test ProstgreSqlProvider getDefaultPort")
+    @DisplayName("Test PostgreSqlProvider getDefaultPort")
     void testGetDefaultPort() {
         assertEquals(5432, provider.getDefaultPort());
     }
 
     @Test
-    @DisplayName("Test ProstgreSqlProvider getDefaultUsername")
+    @DisplayName("Test PostgreSqlProvider getDefaultUsername")
     void testGetDefaultUsername() {
         assertEquals("postgres", provider.getDefaultUsername());
     }
 
     @Test
-    @DisplayName("Test ProstgreSqlProvider getConnectionStringTemplate")
+    @DisplayName("Test PostgreSqlProvider getConnectionStringTemplate")
     void testGetConnectionStringTemplate() {
         String template = provider.getConnectionStringTemplate();
         assertNotNull(template);
@@ -69,7 +69,7 @@ class PostgreSqlProviderTest {
     }
 
     @Test
-    @DisplayName("Test ProstgreSqlProvider createConnection with host and port parameters")
+    @DisplayName("Test PostgreSqlProvider createConnection with host and port parameters")
     void testCreateConnectionWithParameters() throws SQLException {
         ensureDatabaseReachable();
 
@@ -82,7 +82,7 @@ class PostgreSqlProviderTest {
     }
 
     @Test
-    @DisplayName("Test ProstgreSqlProvider createConnection with connection string")
+    @DisplayName("Test PostgreSqlProvider createConnection with connection string")
     void testCreateConnectionWithConnectionString() throws SQLException {
         ensureDatabaseReachable();
 
@@ -115,7 +115,8 @@ class PostgreSqlProviderTest {
             System.out.println("Please run: docker compose -d up!");
             System.out.println("================================================================================");
         }
-        Assumptions.assumeTrue(reachable, "No database existing on port " + PORT + ". Please run: docker compose -d up!");
+        Assumptions.assumeTrue(reachable,
+                "No database existing on port " + PORT + ". Please run: docker compose -d up!");
     }
 
     private boolean isPortReachable(String host, int port) {

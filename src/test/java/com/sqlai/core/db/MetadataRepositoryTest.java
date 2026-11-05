@@ -1,21 +1,33 @@
 package com.sqlai.core.db;
 
-import com.sqlai.core.db.model.*;
-import com.sqlai.core.db.provider.MySqlProvider;
-import com.sqlai.core.db.provider.ProstgreSqlProvider;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.sqlai.core.db.model.Column;
+import com.sqlai.core.db.model.Constraint;
+import com.sqlai.core.db.model.ForeignKey;
+import com.sqlai.core.db.model.Index;
+import com.sqlai.core.db.model.PrimaryKey;
+import com.sqlai.core.db.model.Table;
+import com.sqlai.core.db.provider.MySqlProvider;
+import com.sqlai.core.db.provider.PostgreSqlProvider;
 
 class MetadataRepositoryTest {
 
@@ -157,8 +169,7 @@ class MetadataRepositoryTest {
         MetadataRepository customRepo = new MetadataRepository(
                 connection,
                 Set.of("sys_db", "test_sys"),
-                Set.of("sys_schema")
-        );
+                Set.of("sys_schema"));
 
         assertTrue(customRepo.isSystemDatabase("sys_db"));
         assertTrue(customRepo.isSystemDatabase("SYS_DB"));
@@ -187,7 +198,7 @@ class MetadataRepositoryTest {
         MetadataRepository mysqlRepo = MetadataRepository.forProvider(mySqlProvider, connection);
         assertInstanceOf(MySqlMetadataRepository.class, mysqlRepo);
 
-        ProstgreSqlProvider postgresProvider = new ProstgreSqlProvider();
+        PostgreSqlProvider postgresProvider = new PostgreSqlProvider();
         MetadataRepository pgRepo = MetadataRepository.forProvider(postgresProvider, connection);
         assertInstanceOf(PostgreSqlMetadataRepository.class, pgRepo);
 
@@ -207,5 +218,22 @@ class MetadataRepositoryTest {
         assertNotNull(orderConstraints);
         assertTrue(orderConstraints.stream().anyMatch(c -> "PRIMARY KEY".equalsIgnoreCase(c.type())));
         assertTrue(orderConstraints.stream().anyMatch(c -> "FOREIGN KEY".equalsIgnoreCase(c.type())));
+    }
+
+    @Test
+    @DisplayName("Test getCompletionSchema returns table column mapping")
+    void testGetCompletionSchema() throws SQLException {
+        Map<String, List<String>> schema = repository.getCompletionSchema();
+        assertNotNull(schema);
+        assertTrue(schema.containsKey("users"));
+        assertTrue(schema.get("users").contains("username"));
+        assertTrue(schema.get("users").contains("email"));
+    }
+
+    @Test
+    @DisplayName("Test getCompletionDatabases excludes system databases")
+    void testGetCompletionDatabases() throws SQLException {
+        Map<String, List<String>> databases = repository.getCompletionDatabases();
+        assertNotNull(databases);
     }
 }

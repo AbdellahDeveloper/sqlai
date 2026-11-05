@@ -45,6 +45,18 @@ public class PostgreSqlMetadataRepository extends MetadataRepository {
     }
 
     @Override
+    public String getCurrentSchema() {
+        try {
+            String schema = conn.getSchema();
+            if (schema != null && !schema.isBlank()) {
+                return schema;
+            }
+        } catch (SQLException | AbstractMethodError ignored) {
+        }
+        return "public";
+    }
+
+    @Override
     public boolean supportsSchemas() {
         return true;
     }
