@@ -6,29 +6,22 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import javafx.event.Event;
-import javafx.event.EventHandler;
-import javafx.scene.Scene;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
-import javafx.scene.input.KeyEvent;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -47,18 +40,27 @@ import com.sqlai.core.ui.services.NotificationType;
 import eu.mihosoft.monacofx.MonacoFX;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
+import javafx.event.Event;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 
 public class WorkspaceController {
 
@@ -296,10 +298,15 @@ public class WorkspaceController {
 			return;
 		}
 
+		if (!Platform.isFxApplicationThread()) {
+			Platform.runLater(() -> openScriptFile(file));
+			return;
+		}
+
 		Path path = file.toPath().toAbsolutePath().normalize();
-		for (Tab tab : scriptTabPane.getTabs()) {
-			if (path.equals(tab.getUserData())) {
-				scriptTabPane.getSelectionModel().select(tab);
+		for (Tab existingTab : scriptTabPane.getTabs()) {
+			if (path.equals(existingTab.getUserData())) {
+				scriptTabPane.getSelectionModel().select(existingTab);
 				TabPane containingPane = findContainingPane(sqlEditorTab);
 				if (containingPane != null) {
 					if (!containingPane.getTabs().contains(sqlEditorTab)) {
@@ -318,45 +325,12 @@ public class WorkspaceController {
 		icon.setIconSize(12);
 		tab.setGraphic(icon);
 
-		MonacoFX monacoFX = new MonacoFX();
-		monacoFX.getEditor().setCurrentLanguage("sql");
+		ProgressIndicator progressIndicator = new ProgressIndicator();
+		progressIndicator.setMaxSize(32, 32);
+		StackPane placeholder = new StackPane(progressIndicator);
+		placeholder.setStyle("-fx-background-color: #ffffff;");
+		tab.setContent(placeholder);
 
-		SqlCompletionProvider cp = new SqlCompletionProvider(monacoFX.getWebEngine());
-		cp.install();
-		if (cachedSchema != null) {
-			cp.setSchema(cachedSchema);
-		}
-		if (cachedDatabases != null) {
-			cp.setDatabases(cachedDatabases);
-		}
-		completionProviders.add(cp);
-
-		SqlRunGutter runGutter = new SqlRunGutter(monacoFX.getWebEngine(), this::runScript);
-		runGutter.install();
-
-		String content = "";
-		try {
-			if (Files.exists(path)) {
-				content = Files.readString(path, StandardCharsets.UTF_8);
-			}
-		} catch (IOException ignored) {
-		}
-
-		monacoFX.getEditor().getDocument().setText(content);
-
-		AtomicBoolean readyToSave = new AtomicBoolean(false);
-		monacoFX.getEditor().getDocument().textProperty().addListener((obs, oldVal, newVal) -> {
-			if (!readyToSave.get() || newVal == null) {
-				return;
-			}
-			scheduleAutoSave(path, newVal);
-		});
-		Platform.runLater(() -> readyToSave.set(true));
-
-		tab.setOnCloseRequest(e -> saveImmediately(path, monacoFX.getEditor().getDocument().getText()));
-		tab.setOnClosed(e -> completionProviders.remove(cp));
-
-		tab.setContent(monacoFX);
 		scriptTabPane.getTabs().add(tab);
 		scriptTabPane.getSelectionModel().select(tab);
 
@@ -367,6 +341,52 @@ public class WorkspaceController {
 			}
 			containingPane.getSelectionModel().select(sqlEditorTab);
 		}
+
+		CompletableFuture.supplyAsync(() -> {
+			try {
+				if (Files.exists(path)) {
+					return Files.readString(path, StandardCharsets.UTF_8);
+				}
+			} catch (IOException ignored) {
+			}
+			return "";
+		}).thenAcceptAsync(content -> {
+			if (!scriptTabPane.getTabs().contains(tab)) {
+				return;
+			}
+
+			MonacoFX monacoFX = new MonacoFX();
+			monacoFX.getEditor().setCurrentLanguage("sql");
+
+			SqlCompletionProvider cp = new SqlCompletionProvider(monacoFX.getWebEngine());
+			cp.install();
+			if (cachedSchema != null) {
+				cp.setSchema(cachedSchema);
+			}
+			if (cachedDatabases != null) {
+				cp.setDatabases(cachedDatabases);
+			}
+			completionProviders.add(cp);
+
+			SqlRunGutter runGutter = new SqlRunGutter(monacoFX.getWebEngine(), this::runScript);
+			runGutter.install();
+
+			monacoFX.getEditor().getDocument().setText(content);
+
+			AtomicBoolean readyToSave = new AtomicBoolean(false);
+			monacoFX.getEditor().getDocument().textProperty().addListener((obs, oldVal, newVal) -> {
+				if (!readyToSave.get() || newVal == null) {
+					return;
+				}
+				scheduleAutoSave(path, newVal);
+			});
+			Platform.runLater(() -> readyToSave.set(true));
+
+			tab.setOnCloseRequest(e -> saveImmediately(path, monacoFX.getEditor().getDocument().getText()));
+			tab.setOnClosed(e -> completionProviders.remove(cp));
+
+			tab.setContent(monacoFX);
+		}, Platform::runLater);
 	}
 
 	private void scheduleAutoSave(Path path, String text) {
