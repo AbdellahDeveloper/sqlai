@@ -29,11 +29,13 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import com.sqlai.core.db.DatabaseRegistry;
 import com.sqlai.core.db.MetadataRepository;
 import com.sqlai.core.db.dto.ConnectionConfig;
+import com.sqlai.core.db.model.Table;
 import com.sqlai.core.project.model.Project;
 import com.sqlai.core.project.service.DefaultProjectService;
 import com.sqlai.core.ui.components.editor.SqlCompletionProvider;
 import com.sqlai.core.ui.components.editor.SqlRunGutter;
 import com.sqlai.core.ui.components.sidebar.SidebarController;
+import com.sqlai.core.ui.components.tableview.view.TableViewComponent;
 import com.sqlai.core.ui.services.AlertNotificationService;
 import com.sqlai.core.ui.services.NotificationType;
 
@@ -122,6 +124,7 @@ public class WorkspaceController {
 	private HBox editorActions;
 
 	private final TabPane scriptTabPane = new TabPane();
+	private final TabPane tableTabPane = new TabPane();
 	private final List<SqlCompletionProvider> completionProviders = new ArrayList<>();
 	private Map<String, List<String>> cachedSchema;
 	private Map<String, List<String>> cachedDatabases;
@@ -162,6 +165,8 @@ public class WorkspaceController {
 
 		scriptTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
 		sqlEditorTab.setContent(scriptTabPane);
+		tableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
+		tableViewTab.setContent(tableTabPane);
 		runButton.setOnAction(e -> {
 			Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
 			if (selected != null && selected.getContent() instanceof MonacoFX fx) {
@@ -171,6 +176,7 @@ public class WorkspaceController {
 
 		if (sidebarViewController != null) {
 			sidebarViewController.setOnFileOpen(this::openScriptFile);
+			sidebarViewController.setOnTableSelected(this::openTableTab);
 		}
 
 		editorPane.sceneProperty().addListener((obs, oldScene, newScene) -> {
@@ -214,6 +220,7 @@ public class WorkspaceController {
 		setProject(project);
 		if (sidebarViewController != null) {
 			sidebarViewController.setOnFileOpen(this::openScriptFile);
+			sidebarViewController.setOnTableSelected(this::openTableTab);
 			sidebarViewController.initProject(project);
 		}
 	}
@@ -291,6 +298,65 @@ public class WorkspaceController {
 		}, "sql-metadata-thread");
 		thread.setDaemon(true);
 		thread.start();
+	}
+
+	public void openTableTab(Table table) {
+		if (table == null || table.name() == null || table.name().isBlank()) {
+			return;
+		}
+		if (!Platform.isFxApplicationThread()) {
+			Platform.runLater(() -> openTableTab(table));
+			return;
+		}
+
+		for (Tab existingTab : tableTabPane.getTabs()) {
+			if (table.name().equals(existingTab.getUserData())) {
+				tableTabPane.getSelectionModel().select(existingTab);
+				activateTableViewTab();
+				return;
+			}
+		}
+
+		Tab tab = new Tab(table.name());
+		tab.setUserData(table.name());
+		tab.setClosable(true);
+		FontIcon icon = new FontIcon(table.isView() ? "fas-eye" : "fas-table");
+		icon.setIconSize(12);
+		tab.setGraphic(icon);
+
+		TableViewComponent viewer = new TableViewComponent(
+				table.name(),
+				project != null ? project.getDatabaseName() : null,
+				project != null ? project.getDbType() : "generic",
+				this::createConnection
+		);
+
+		tab.setContent(viewer);
+		tableTabPane.getTabs().add(tab);
+		tableTabPane.getSelectionModel().select(tab);
+		activateTableViewTab();
+	}
+
+	private void activateTableViewTab() {
+		TabPane containingPane = findContainingPane(tableViewTab);
+		if (containingPane != null) {
+			if (!containingPane.getTabs().contains(tableViewTab)) {
+				tableViewTabMenuItem.setSelected(true);
+			}
+			containingPane.getSelectionModel().select(tableViewTab);
+		}
+	}
+
+	public Connection createConnection() throws SQLException {
+		if (project == null) {
+			throw new SQLException("No active project");
+		}
+		var provider = DatabaseRegistry.getByDisplayName(project.getDbType()).orElse(null);
+		if (provider == null) {
+			throw new SQLException("Database provider not found for: " + project.getDbType());
+		}
+		ConnectionConfig config = buildConfig();
+		return provider.createConnection(config);
 	}
 
 	public void openScriptFile(File file) {
@@ -431,6 +497,14 @@ public class WorkspaceController {
 		scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
 			if (new KeyCodeCombination(KeyCode.W, KeyCombination.SHORTCUT_DOWN).match(event)
 					|| new KeyCodeCombination(KeyCode.W, KeyCombination.CONTROL_DOWN).match(event)) {
+				if (tableViewTab.isSelected() && !tableTabPane.getTabs().isEmpty()) {
+					Tab selectedTableTab = tableTabPane.getSelectionModel().getSelectedItem();
+					if (selectedTableTab != null) {
+						tableTabPane.getTabs().remove(selectedTableTab);
+						event.consume();
+						return;
+					}
+				}
 				closeCurrentSelectedScript();
 				event.consume();
 			}
