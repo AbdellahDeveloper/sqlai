@@ -15,14 +15,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import com.kodedu.terminalfx.TerminalLook;
+import com.kodedu.terminalfx.TerminalSession;
+import com.kodedu.terminalfx.TerminalView;
+import com.kodedu.terminalfx.local.LocalShell;
+import com.kodedu.terminalfx.local.LocalShellSpec;
+import javafx.scene.input.*;
+import javafx.scene.layout.AnchorPane;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -52,13 +54,6 @@ import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.ClipboardContent;
-import javafx.scene.input.Dragboard;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
-import javafx.scene.input.KeyEvent;
-import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 
@@ -110,6 +105,9 @@ public class WorkspaceController {
 	private Tab terminalTab;
 
 	@FXML
+	private AnchorPane terminalPane;
+
+	@FXML
 	private Tab logTab;
 
 	@FXML
@@ -120,6 +118,9 @@ public class WorkspaceController {
 
 	@FXML
 	private HBox editorActions;
+
+	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
+	private TerminalSession session;
 
 	private final TabPane scriptTabPane = new TabPane();
 	private final List<SqlCompletionProvider> completionProviders = new ArrayList<>();
@@ -198,6 +199,8 @@ public class WorkspaceController {
 
 		syncWorkspaceState();
 		Platform.runLater(this::refreshDragBindings);
+
+		setupTerminal();
 	}
 
 	public void initProject(String projectName) {
@@ -601,5 +604,32 @@ public class WorkspaceController {
 
 	private List<TabPane> getDockPanes() {
 		return List.of(navigatorPane, editorPane, aiAssistantPane, bottomPane);
+	}
+
+	private void setupTerminal(){
+		System.out.println(">>> TerminalController.initialize, pane = " + terminalPane);
+		TerminalView view = new TerminalView(TerminalLook.dark());
+
+		view.onCopy(text -> {
+			ClipboardContent content = new ClipboardContent();
+			content.putString(text);
+			Clipboard.getSystemClipboard().setContent(content);
+		});
+		view.onPasteRequested(() -> view.paste(Clipboard.getSystemClipboard().getString()));
+
+		AnchorPane.setTopAnchor(view, 0.0);
+		AnchorPane.setBottomAnchor(view, 0.0);
+		AnchorPane.setLeftAnchor(view, 0.0);
+		AnchorPane.setRightAnchor(view, 0.0);
+		terminalPane.getChildren().add(view);
+
+		session = new TerminalSession(view, new LocalShell(LocalShellSpec.defaultShell(), workers),
+				workers);
+		session.start();
+
+		terminalTab.setOnClosed(e -> session.close());
+
+		session.onExit(how -> Platform.runLater(() ->
+				view.write("\r\n[process " + how + "]\r\n")));
 	}
 }
