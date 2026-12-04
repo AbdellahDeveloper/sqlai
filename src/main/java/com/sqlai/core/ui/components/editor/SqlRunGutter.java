@@ -13,7 +13,6 @@ import javafx.application.Platform;
 import javafx.concurrent.Worker;
 import javafx.scene.web.WebEngine;
 import javafx.util.Duration;
-import netscape.javascript.JSObject;
 
 /**
  * Affiche un bouton Run devant la première ligne de chaque instruction SQL.
@@ -31,7 +30,6 @@ public final class SqlRunGutter {
 
     // Référence forte obligatoire : sinon le ramasse-miettes peut supprimer l'objet
     // et JavaScript ne pourrait plus l'appeler.
-    private final Bridge bridge = new Bridge();
 
     /**
      * @param engine moteur web de MonacoFX
@@ -79,7 +77,7 @@ public final class SqlRunGutter {
                 throw new IllegalStateException("Ressource introuvable : " + SCRIPT_RESOURCE);
             }
             // On donne à JavaScript l'objet "sqlRunBridge" avant d'exécuter le script
-            ((JSObject) engine.executeScript("window")).setMember("sqlRunBridge", bridge);
+            engine.setOnAlert(event -> handleBridgeMessage(event.getData()));
             engine.executeScript(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new IllegalStateException("Lecture de " + SCRIPT_RESOURCE + " impossible", e);
@@ -114,13 +112,18 @@ public final class SqlRunGutter {
      * Méthodes appelables depuis JavaScript. La classe et les méthodes doivent être publiques.
      * Platform.runLater : on sort de l'appel JavaScript avant de rappeler executeScript.
      */
-    public final class Bridge {
-        public void run(int line) {
-            Platform.runLater(() -> runStatementAt(line));
+    private void handleBridgeMessage(String message) {
+        if (message == null || !message.startsWith("sqlrun:")) {
+            return;
         }
-
-        public void refresh() {
-            Platform.runLater(SqlRunGutter.this::refreshButtons);
+        String[] parts = message.split(":");
+        switch (parts[1]) {
+            case "refresh" -> Platform.runLater(this::refreshButtons);
+            case "run" -> {
+                int line = Integer.parseInt(parts[2]);
+                Platform.runLater(() -> runStatementAt(line));
+            }
+            default -> { }
         }
     }
 }

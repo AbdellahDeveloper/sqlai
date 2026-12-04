@@ -45,6 +45,8 @@ import javafx.collections.ListChangeListener;
 import javafx.event.Event;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -56,6 +58,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.beans.binding.Bindings;
 
 public class WorkspaceController {
 
@@ -158,11 +161,14 @@ public class WorkspaceController {
 		runButton.setOnMouseExited(e -> runButton.setStyle("-fx-background-color: transparent;"));
 		runButton.setGraphic(new FontIcon(FontAwesomeSolid.PLAY));
 		runButton.setTooltip(new Tooltip("Run"));
-		runButton.visibleProperty().bind(sqlEditorTab.selectedProperty());
-		editorActions.getChildren().add(runButton);
 
 		scriptTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
-		sqlEditorTab.setContent(scriptTabPane);
+		StackPane scriptHost = new StackPane(scriptTabPane, runButton);
+		StackPane.setAlignment(runButton, Pos.TOP_RIGHT);
+		StackPane.setMargin(runButton, new Insets(2, 6, 0, 0));
+		sqlEditorTab.setContent(scriptHost);
+		runButton.visibleProperty().bind(Bindings.isNotEmpty(scriptTabPane.getTabs()));
+
 		runButton.setOnAction(e -> {
 			Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
 			if (selected != null && selected.getContent() instanceof MonacoFX fx) {
