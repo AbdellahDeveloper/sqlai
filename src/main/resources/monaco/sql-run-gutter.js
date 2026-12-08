@@ -4,6 +4,10 @@
 (function () {
     if (window.__sqlRunGutterRegistered) return;
     window.__sqlRunGutterRegistered = true;
+    window.sqlRunBridge = {
+        run: function (line) { alert('sqlrun:run:' + line); },
+        refresh: function () { alert('sqlrun:refresh'); }
+    };
 
     // Lignes qui portent un bouton Run, ex. [2, 11, 16]
     window.sqlRunLines = [];
