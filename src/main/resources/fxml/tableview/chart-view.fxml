@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.BarChart?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="container" spacing="8" style="-fx-padding: 4;"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
+    <HBox alignment="CENTER_LEFT" spacing="10" style="-fx-padding: 6;">
+        <Label text="X Axis (Label):" />
+        <ComboBox fx:id="xColCombo" />
+        <Label text="Y Axis (Metric):" />
+        <ComboBox fx:id="yColCombo" />
+    </HBox>
+    <BarChart fx:id="barChart" animated="false" legendVisible="false" VBox.vgrow="ALWAYS">
+        <xAxis>
+            <CategoryAxis fx:id="xAxis" label="Categories" />
+        </xAxis>
+        <yAxis>
+            <NumberAxis fx:id="yAxis" label="Values" />
+        </yAxis>
+    </BarChart>
+</VBox>
