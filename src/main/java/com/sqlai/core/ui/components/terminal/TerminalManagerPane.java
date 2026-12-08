@@ -186,10 +186,7 @@ public class TerminalManagerPane extends SplitPane {
 	}
 
 	private static TerminalLook createDefaultLook() {
-		return TerminalLook.dark()
-				.withBackground(Color.web("#1E1E1E"))
-				.withForeground(Color.web("#D4D4D4"))
-				.withCursor(Color.web("#58A6FF"));
+		return TerminalLook.light();
 	}
 
 	private static LocalShellSpec createDefaultShellSpec() {
