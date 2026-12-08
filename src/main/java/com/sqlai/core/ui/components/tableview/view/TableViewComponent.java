@@ -15,15 +15,15 @@ import com.sqlai.core.ui.services.NotificationType;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
+import javafx.stage.Popup;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.io.File;
@@ -58,27 +58,29 @@ public class TableViewComponent extends BorderPane {
     private String currentSortColumn = null;
     private boolean sortAscending = true;
 
-    private final StackPane centerContainer = new StackPane();
-    private final ProgressIndicator loadingIndicator = new ProgressIndicator();
-
     private final GridPresentationStrategy gridStrategy = new GridPresentationStrategy();
     private final ChartPresentationStrategy chartStrategy = new ChartPresentationStrategy();
     private final RecordPresentationStrategy recordStrategy = new RecordPresentationStrategy();
     private final List<ViewPresentationStrategy> strategies = List.of(gridStrategy, chartStrategy, recordStrategy);
     private ViewPresentationStrategy activeStrategy = gridStrategy;
 
-    private final TextField filterField = new TextField();
-    private final TextField limitField = new TextField("200");
-    private final Label countLabel = new Label("0");
-    private final Label statusLabel = new Label("Ready");
-    private final Button saveBtn = new Button("Save");
-    private final Button cancelBtn = new Button("Cancel");
-    private final Button refreshBtn = new Button();
-    private final Button columnsBtn = new Button();
-    private final Button firstPageBtn = new Button();
-    private final Button prevPageBtn = new Button();
-    private final Button nextPageBtn = new Button();
-    private final Button lastPageBtn = new Button();
+    @FXML private StackPane centerContainer;
+    @FXML private ProgressIndicator loadingIndicator;
+    @FXML private VBox modeSidebar;
+    @FXML private TextField filterField;
+    @FXML private Button filterHelpBtn;
+    @FXML private Button clearFilterBtn;
+    @FXML private TextField limitField;
+    @FXML private Label countLabel;
+    @FXML private Label statusLabel;
+    @FXML private Button saveBtn;
+    @FXML private Button cancelBtn;
+    @FXML private Button columnsBtn;
+    @FXML private Button firstPageBtn;
+    @FXML private Button prevPageBtn;
+    @FXML private Button nextPageBtn;
+    @FXML private Button lastPageBtn;
+    @FXML private MenuButton exportBtn;
 
     public TableViewComponent(String tableName, String schemaName, String dbType, ConnectionSupplier connectionSupplier) {
         this.tableName = tableName;
@@ -88,108 +90,39 @@ public class TableViewComponent extends BorderPane {
         this.dialect = DialectStrategyFactory.getStrategy(dbType);
         this.service = new TableDataService(connectionSupplier);
 
-        setStyle("-fx-background-color: #ffffff;");
-        buildUI();
+        loadFxml();
+        initializeControls();
         wireCallbacks();
         loadData();
     }
 
-    private void buildUI() {
-        setTop(buildTopBar());
-        setLeft(buildModeSidebar());
-
-        loadingIndicator.setMaxSize(40, 40);
-        setCenter(centerContainer);
-
-        setBottom(buildBottomBar());
+    private void loadFxml() {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/tableview/table-view.fxml"));
+        loader.setRoot(this);
+        loader.setController(this);
+        try {
+            loader.load();
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to load table-view.fxml", e);
+        }
     }
 
-    private Node buildTopBar() {
-        HBox topBox = new HBox(8);
-        topBox.setAlignment(Pos.CENTER_LEFT);
-        topBox.setPadding(new Insets(6, 10, 6, 10));
-        topBox.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 0 1 0;");
-
-        filterField.setPromptText("Enter a SQL expression to filter results (use Ctrl+Space)");
-        filterField.setStyle("-fx-background-radius: 4; -fx-font-size: 11px;");
-        HBox.setHgrow(filterField, Priority.ALWAYS);
-        filterField.setOnAction(e -> applyFilter(filterField.getText()));
-
-        Button applyFilterBtn = new Button();
-        FontIcon playIcon = new FontIcon("fas-play");
-        playIcon.setIconColor(javafx.scene.paint.Color.web("#0284c7"));
-        playIcon.setIconSize(11);
-        applyFilterBtn.setGraphic(playIcon);
-        applyFilterBtn.setTooltip(new Tooltip("Apply Filter"));
-        applyFilterBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
-        applyFilterBtn.setOnAction(e -> applyFilter(filterField.getText()));
-
-        Button clearFilterBtn = new Button();
-        FontIcon clearIcon = new FontIcon("fas-eraser");
-        clearIcon.setIconColor(javafx.scene.paint.Color.web("#64748b"));
-        clearIcon.setIconSize(11);
-        clearFilterBtn.setGraphic(clearIcon);
-        clearFilterBtn.setTooltip(new Tooltip("Clear Filter"));
-        clearFilterBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+    private void initializeControls() {
         clearFilterBtn.visibleProperty().bind(currentFilter.isNotEmpty());
         clearFilterBtn.managedProperty().bind(clearFilterBtn.visibleProperty());
-        clearFilterBtn.setOnAction(e -> {
-            filterField.clear();
-            applyFilter("");
-        });
 
-        Button filterSettingsBtn = new Button();
-        FontIcon filterIcon = new FontIcon("fas-filter");
-        filterIcon.setIconColor(javafx.scene.paint.Color.web("#64748b"));
-        filterIcon.setIconSize(11);
-        filterSettingsBtn.setGraphic(filterIcon);
-        filterSettingsBtn.setTooltip(new Tooltip("Custom Filter"));
-        filterSettingsBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
-        filterSettingsBtn.setOnAction(e -> showFilterDialog());
-
-        saveBtn.setGraphic(new FontIcon("fas-check"));
-        saveBtn.setStyle("-fx-font-size: 11px; -fx-text-fill: #16a34a;");
         saveBtn.visibleProperty().bind(commandManager.dirtyProperty());
         saveBtn.managedProperty().bind(saveBtn.visibleProperty());
-        saveBtn.setOnAction(e -> commitChanges());
 
-        cancelBtn.setGraphic(new FontIcon("fas-times"));
-        cancelBtn.setStyle("-fx-font-size: 11px; -fx-text-fill: #dc2626;");
         cancelBtn.visibleProperty().bind(commandManager.dirtyProperty());
         cancelBtn.managedProperty().bind(cancelBtn.visibleProperty());
-        cancelBtn.setOnAction(e -> revertChanges());
 
-        refreshBtn.setGraphic(new FontIcon("fas-sync-alt"));
-        refreshBtn.setTooltip(new Tooltip("Refresh"));
-        refreshBtn.setStyle("-fx-font-size: 11px;");
-        refreshBtn.setOnAction(e -> loadData());
-
-        columnsBtn.setGraphic(new FontIcon("fas-columns"));
-        columnsBtn.setTooltip(new Tooltip("Configure Columns"));
-        columnsBtn.setStyle("-fx-font-size: 11px;");
-        columnsBtn.setOnAction(e -> showColumnsMenu(columnsBtn));
-
-        topBox.getChildren().addAll(
-                filterField,
-                applyFilterBtn,
-                clearFilterBtn,
-                filterSettingsBtn,
-                saveBtn,
-                cancelBtn,
-                refreshBtn,
-                columnsBtn
-        );
-
-        return topBox;
+        populateModeSidebar();
+        populateExportMenu();
+        updatePaginationButtons();
     }
 
-    private Node buildModeSidebar() {
-        VBox sidebar = new VBox(4);
-        sidebar.setAlignment(Pos.TOP_CENTER);
-        sidebar.setPadding(new Insets(8, 4, 8, 4));
-        sidebar.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 1 0 0;");
-        sidebar.setPrefWidth(54);
-
+    private void populateModeSidebar() {
         ToggleGroup modeGroup = new ToggleGroup();
 
         for (ViewPresentationStrategy strategy : strategies) {
@@ -224,118 +157,115 @@ public class TableViewComponent extends BorderPane {
                 btn.setSelected(true);
             }
 
-            sidebar.getChildren().add(btn);
+            modeSidebar.getChildren().add(btn);
         }
-
-        return sidebar;
     }
 
-    private Node buildBottomBar() {
-        VBox bottomContainer = new VBox();
-        bottomContainer.setStyle("-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 1 0 0 0;");
-
-        HBox actionsBar = new HBox(6);
-        actionsBar.setAlignment(Pos.CENTER_LEFT);
-        actionsBar.setPadding(new Insets(4, 10, 4, 10));
-
-        Button addRowBtn = new Button();
-        addRowBtn.setGraphic(new FontIcon("fas-plus"));
-        addRowBtn.setTooltip(new Tooltip("Add Row"));
-        addRowBtn.setStyle("-fx-font-size: 11px;");
-        addRowBtn.setOnAction(e -> addNewRow());
-
-        Button duplicateRowBtn = new Button();
-        duplicateRowBtn.setGraphic(new FontIcon("fas-copy"));
-        duplicateRowBtn.setTooltip(new Tooltip("Duplicate Row"));
-        duplicateRowBtn.setStyle("-fx-font-size: 11px;");
-        duplicateRowBtn.setOnAction(e -> duplicateSelectedRow());
-
-        Button deleteRowBtn = new Button();
-        deleteRowBtn.setGraphic(new FontIcon("fas-minus"));
-        deleteRowBtn.setTooltip(new Tooltip("Delete Row"));
-        deleteRowBtn.setStyle("-fx-font-size: 11px;");
-        deleteRowBtn.setOnAction(e -> deleteSelectedRows());
-
-        firstPageBtn.setGraphic(new FontIcon("fas-step-backward"));
-        firstPageBtn.setOnAction(e -> {
-            if (currentPage > 0) {
-                currentPage = 0;
-                loadData();
-            }
-        });
-
-        prevPageBtn.setGraphic(new FontIcon("fas-chevron-left"));
-        prevPageBtn.setOnAction(e -> {
-            if (currentPage > 0) {
-                currentPage--;
-                loadData();
-            }
-        });
-
-        nextPageBtn.setGraphic(new FontIcon("fas-chevron-right"));
-        nextPageBtn.setOnAction(e -> {
-            currentPage++;
-            loadData();
-        });
-
-        lastPageBtn.setGraphic(new FontIcon("fas-step-forward"));
-        lastPageBtn.setOnAction(e -> {
-            if (currentResult != null && pageSize > 0) {
-                currentPage = Math.max(0, (currentResult.totalRowCount() - 1) / pageSize);
-                loadData();
-            }
-        });
-
-        limitField.setPrefWidth(55);
-        limitField.setStyle("-fx-font-size: 11px; -fx-alignment: CENTER;");
-        limitField.setOnAction(e -> {
-            try {
-                int limit = Integer.parseInt(limitField.getText().trim());
-                if (limit > 0) {
-                    pageSize = limit;
-                    currentPage = 0;
-                    loadData();
-                }
-            } catch (NumberFormatException ignored) {
-            }
-        });
-
-        FontIcon countIcon = new FontIcon("fas-list-ol");
-        countIcon.setIconSize(10);
-        countIcon.setIconColor(javafx.scene.paint.Color.web("#0284c7"));
-        HBox countBox = new HBox(4, countIcon, countLabel);
-        countBox.setAlignment(Pos.CENTER);
-        countLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #1e293b;");
-
-        MenuButton exportBtn = new MenuButton("Export data");
-        exportBtn.setGraphic(new FontIcon("fas-file-export"));
-        exportBtn.setStyle("-fx-font-size: 11px;");
+    private void populateExportMenu() {
         for (ExportFormat fmt : ExportFormat.values()) {
             MenuItem item = new MenuItem(fmt.getDescription());
             item.setOnAction(e -> handleExport(fmt));
             exportBtn.getItems().add(item);
         }
+    }
 
-        actionsBar.getChildren().addAll(
-                addRowBtn,
-                duplicateRowBtn,
-                deleteRowBtn,
-                new Separator(Orientation.VERTICAL),
-                firstPageBtn,
-                prevPageBtn,
-                nextPageBtn,
-                lastPageBtn,
-                limitField,
-                countBox,
-                new Separator(Orientation.VERTICAL),
-                exportBtn
-        );
+    @FXML
+    private void handleApplyFilter() {
+        applyFilter(filterField.getText());
+    }
 
-        statusLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #64748b; -fx-padding: 2 10 4 10;");
+    @FXML
+    private void handleClearFilter() {
+        filterField.clear();
+        applyFilter("");
+    }
 
-        bottomContainer.getChildren().addAll(actionsBar, statusLabel);
-        updatePaginationButtons();
-        return bottomContainer;
+    @FXML
+    private void handleShowFilterDialog() {
+        showFilterDialog();
+    }
+
+    @FXML
+    private void handleShowFilterHelp() {
+        showFilterHelpPopup();
+    }
+
+    @FXML
+    private void handleSaveChanges() {
+        commitChanges();
+    }
+
+    @FXML
+    private void handleRevertChanges() {
+        revertChanges();
+    }
+
+    @FXML
+    private void handleRefresh() {
+        loadData();
+    }
+
+    @FXML
+    private void handleShowColumnsMenu() {
+        showColumnsMenu(columnsBtn);
+    }
+
+    @FXML
+    private void handleAddRow() {
+        addNewRow();
+    }
+
+    @FXML
+    private void handleDuplicateRow() {
+        duplicateSelectedRow();
+    }
+
+    @FXML
+    private void handleDeleteRow() {
+        deleteSelectedRows();
+    }
+
+    @FXML
+    private void handleFirstPage() {
+        if (currentPage > 0) {
+            currentPage = 0;
+            loadData();
+        }
+    }
+
+    @FXML
+    private void handlePrevPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            loadData();
+        }
+    }
+
+    @FXML
+    private void handleNextPage() {
+        currentPage++;
+        loadData();
+    }
+
+    @FXML
+    private void handleLastPage() {
+        if (currentResult != null && pageSize > 0) {
+            currentPage = Math.max(0, (currentResult.totalRowCount() - 1) / pageSize);
+            loadData();
+        }
+    }
+
+    @FXML
+    private void handleLimitChanged() {
+        try {
+            int limit = Integer.parseInt(limitField.getText().trim());
+            if (limit > 0) {
+                pageSize = limit;
+                currentPage = 0;
+                loadData();
+            }
+        } catch (NumberFormatException ignored) {
+        }
     }
 
     private void wireCallbacks() {
@@ -381,7 +311,7 @@ public class TableViewComponent extends BorderPane {
         DataQueryRequest request = DataQueryRequest.builder()
                 .tableName(tableName)
                 .schemaName(schemaName)
-                .filterExpression(currentFilter.get())
+                .filterExpression(resolveFilterExpression(currentFilter.get()))
                 .sortColumn(currentSortColumn)
                 .sortAscending(sortAscending)
                 .limit(pageSize)
@@ -407,13 +337,72 @@ public class TableViewComponent extends BorderPane {
                     result.rows().size(), totalSec, querySec, timeStr));
             updatePaginationButtons();
         }, Platform::runLater).exceptionallyAsync(ex -> {
+            Throwable root = unwrapException(ex);
             centerContainer.getChildren().setAll(activeStrategy.getViewNode());
-            statusLabel.setText("Error: " + ex.getMessage());
+            statusLabel.setText("Error: " + root.getMessage());
             updatePaginationButtons();
             AlertNotificationService.getInstance().show(NotificationType.ERROR,
-                    "Failed to query table: " + ex.getMessage(), ex);
+                    "Failed to query table: " + root.getMessage(), root);
             return null;
         }, Platform::runLater);
+    }
+
+    private String resolveFilterExpression(String rawFilter) {
+        if (rawFilter == null || rawFilter.isBlank() || columns.isEmpty()) {
+            return "";
+        }
+        List<String> colNames = columns.stream().map(DataColumn::getName).toList();
+        return FilterExpressionParser.parse(rawFilter, colNames, dialect);
+    }
+
+    private void showFilterHelpPopup() {
+        if (filterHelpBtn == null || filterHelpBtn.getScene() == null || filterHelpBtn.getScene().getWindow() == null) {
+            return;
+        }
+        Popup popup = new Popup();
+        popup.setAutoHide(true);
+
+        VBox content = new VBox(6);
+        content.setPadding(new Insets(10, 12, 10, 12));
+        content.setMaxWidth(360);
+        content.setStyle("-fx-background-color: #1e293b; -fx-background-radius: 6; "
+                + "-fx-border-color: #334155; -fx-border-radius: 6; "
+                + "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 10, 0, 0, 3);");
+
+        Label title = new Label("Filter Syntax");
+        title.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #f8fafc;");
+
+        Label body = new Label(
+                "• By columns (combine with and / or and parentheses):\n"
+                + "  (\"COLUMN_NAME\":\"FILTER\" or \"COLUMN_NAME2\":\"FILTER\") and \"COLUMN_NAME3\":\"FILTER\"\n"
+                + "• All columns:\n"
+                + "  FILTER\n\n"
+                + "Filter rules:\n"
+                + "• Separate keywords with , (use \\, for a literal comma)\n"
+                + "• * matches multiple characters (use \\* for literal *)\n"
+                + "• ? matches a single character (use \\? for literal ?)"
+        );
+        body.setWrapText(true);
+        body.setStyle("-fx-font-size: 11px; -fx-text-fill: #e2e8f0;");
+
+        content.getChildren().addAll(title, body);
+        popup.getContent().add(content);
+
+        javafx.geometry.Bounds bounds = filterHelpBtn.localToScreen(filterHelpBtn.getBoundsInLocal());
+        if (bounds != null) {
+            popup.show(filterHelpBtn, bounds.getMinX(), bounds.getMinY());
+            double popupHeight = content.prefHeight(360) + 12;
+            popup.setY(Math.max(0, bounds.getMinY() - popupHeight));
+        }
+    }
+
+    private static Throwable unwrapException(Throwable ex) {
+        Throwable current = ex;
+        while (current.getCause() != null && (current instanceof java.util.concurrent.CompletionException
+                || current instanceof RuntimeException)) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     private void updatePaginationButtons() {
@@ -462,6 +451,13 @@ public class TableViewComponent extends BorderPane {
 
         TextField valField = new TextField();
         valField.setPromptText("Filter value");
+
+        colCombo.setMaxWidth(Double.MAX_VALUE);
+        opCombo.setMaxWidth(Double.MAX_VALUE);
+        valField.setMaxWidth(Double.MAX_VALUE);
+        GridPane.setHgrow(colCombo, Priority.ALWAYS);
+        GridPane.setHgrow(opCombo, Priority.ALWAYS);
+        GridPane.setHgrow(valField, Priority.ALWAYS);
 
         grid.add(new Label("Column:"), 0, 0);
         grid.add(colCombo, 1, 0);
@@ -565,15 +561,6 @@ public class TableViewComponent extends BorderPane {
     private void handleExport(ExportFormat format) {
         DataExportStrategy strategy = ExportStrategyFactory.getStrategy(format);
         String exported = strategy.export(columns, rows, tableName);
-
-        if (format == ExportFormat.TSV) {
-            ClipboardContent content = new ClipboardContent();
-            content.putString(exported);
-            Clipboard.getSystemClipboard().setContent(content);
-            AlertNotificationService.getInstance().show(NotificationType.SUCCESS,
-                    "Table data copied to clipboard as TSV.");
-            return;
-        }
 
         FileChooser fileChooser = new FileChooser();
         fileChooser.setTitle("Export " + tableName);

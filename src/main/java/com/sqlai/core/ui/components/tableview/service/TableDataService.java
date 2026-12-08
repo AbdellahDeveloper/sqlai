@@ -96,17 +96,25 @@ public class TableDataService {
         Set<String> pks = new HashSet<>();
         try {
             DatabaseMetaData meta = conn.getMetaData();
-            try (ResultSet rs = meta.getPrimaryKeys(null, schema, table)) {
-                while (rs.next()) {
-                    String col = rs.getString("COLUMN_NAME");
-                    if (col != null) {
-                        pks.add(col.toLowerCase());
-                    }
-                }
+            readPrimaryKeys(meta, null, schema, table, pks);
+            if (pks.isEmpty() && schema != null && !schema.isBlank()) {
+                readPrimaryKeys(meta, schema, null, table, pks);
             }
         } catch (SQLException ignored) {
         }
         return pks;
+    }
+
+    private void readPrimaryKeys(DatabaseMetaData meta, String catalog, String schema, String table, Set<String> pks) {
+        try (ResultSet rs = meta.getPrimaryKeys(catalog, schema, table)) {
+            while (rs.next()) {
+                String col = rs.getString("COLUMN_NAME");
+                if (col != null) {
+                    pks.add(col.toLowerCase());
+                }
+            }
+        } catch (SQLException ignored) {
+        }
     }
 }
 

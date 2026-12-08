@@ -3,6 +3,8 @@ package com.sqlai.core.db.provider;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Properties;
 
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.MetadataRepository;
@@ -44,12 +46,69 @@ public class MySqlProvider implements DatabaseProvider {
 
     @Override
     public Connection createConnection(ConnectionConfig config) throws SQLException {
+        return DriverManager.getConnection(buildConnectionUrl(config), buildConnectionProperties(config, false));
+    }
+
+    @Override
+    public Connection createScriptConnection(ConnectionConfig config) throws SQLException {
+        return DriverManager.getConnection(buildConnectionUrl(config), buildConnectionProperties(config, true));
+    }
+
+    @Override
+    public void executeScript(Connection connection, String script) throws SQLException {
+        if (connection == null || script == null || script.isBlank()) {
+            return;
+        }
+        boolean previousAutoCommit = connection.getAutoCommit();
+        if (previousAutoCommit) {
+            connection.setAutoCommit(false);
+        }
+        try (Statement statement = connection.createStatement()) {
+            DatabaseProvider.drainResults(statement, statement.execute(script));
+            if (previousAutoCommit) {
+                connection.commit();
+            }
+        } catch (SQLException ex) {
+            if (previousAutoCommit) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackEx) {
+                    ex.addSuppressed(rollbackEx);
+                }
+            }
+            throw ex;
+        } finally {
+            if (previousAutoCommit) {
+                try {
+                    connection.setAutoCommit(true);
+                } catch (SQLException ignored) {
+                }
+            }
+        }
+    }
+
+    public String buildConnectionUrl(ConnectionConfig config) {
         if (config.isConnectionString()) {
-            return DriverManager.getConnection(config.getConnectionString());
+            return config.getConnectionString();
         }
         String db = config.getDatabase() != null ? config.getDatabase() : "";
-        String url = "jdbc:mysql://" + config.getHost() + ":" + config.getPort() + "/" + db;
-        return DriverManager.getConnection(url, config.getUsername(), config.getPassword());
+        return "jdbc:mysql://" + config.getHost() + ":" + config.getPort() + "/" + db;
+    }
+
+    public Properties buildConnectionProperties(ConnectionConfig config, boolean allowMultiQueries) {
+        Properties properties = new Properties();
+        if (allowMultiQueries) {
+            properties.setProperty("allowMultiQueries", "true");
+        }
+        if (!config.isConnectionString()) {
+            if (config.getUsername() != null) {
+                properties.setProperty("user", config.getUsername());
+            }
+            if (config.getPassword() != null) {
+                properties.setProperty("password", config.getPassword());
+            }
+        }
+        return properties;
     }
 
     @Override

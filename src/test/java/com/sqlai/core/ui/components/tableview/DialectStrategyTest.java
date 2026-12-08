@@ -7,6 +7,8 @@ import com.sqlai.core.ui.components.tableview.dialect.PostgreSqlDialectStrategy;
 import com.sqlai.core.ui.components.tableview.model.DataQueryRequest;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class DialectStrategyTest {
@@ -59,6 +61,21 @@ class DialectStrategyTest {
         assertInstanceOf(MySqlDialectStrategy.class, DialectStrategyFactory.getStrategy("MySQL"));
         assertInstanceOf(PostgreSqlDialectStrategy.class, DialectStrategyFactory.getStrategy("PostgreSQL"));
         assertNotNull(DialectStrategyFactory.getStrategy("Unknown"));
+    }
+
+    @Test
+    void testBuildQuickSearchExpression() {
+        MySqlDialectStrategy mysql = new MySqlDialectStrategy();
+        assertEquals(
+                "LOWER(CAST(`id` AS CHAR)) LIKE '%sz''dz%' OR LOWER(CAST(`name` AS CHAR)) LIKE '%sz''dz%'",
+                mysql.buildQuickSearchExpression("sz'dz", List.of("id", "name"))
+        );
+
+        PostgreSqlDialectStrategy pg = new PostgreSqlDialectStrategy();
+        assertEquals(
+                "CAST(\"id\" AS TEXT) ILIKE '%szdz%' OR CAST(\"name\" AS TEXT) ILIKE '%szdz%'",
+                pg.buildQuickSearchExpression("szdz", List.of("id", "name"))
+        );
     }
 }
 

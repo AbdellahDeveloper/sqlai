@@ -3,8 +3,7 @@ package com.sqlai.core.ui.components.tableview.export;
 public enum ExportFormat {
     CSV("CSV (*.csv)", ".csv"),
     JSON("JSON (*.json)", ".json"),
-    SQL_INSERT("SQL INSERT (*.sql)", ".sql"),
-    TSV("TSV / Clipboard (*.tsv)", ".tsv");
+    SQL_INSERT("SQL INSERT (*.sql)", ".sql");
 
     private final String description;
     private final String extension;

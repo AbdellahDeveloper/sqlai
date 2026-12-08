@@ -5,13 +5,23 @@ import java.util.List;
 public record Table(
         String name,
         String type,
+        String schema,
         List<Column> columns,
         List<PrimaryKey> primaryKeys,
         List<ForeignKey> foreignKeys,
         List<Index> indexes
 ) {
     public Table(String name, String type) {
-        this(name, type, List.of(), List.of(), List.of(), List.of());
+        this(name, type, null, List.of(), List.of(), List.of(), List.of());
+    }
+
+    public Table(String name, String type, String schema) {
+        this(name, type, schema, List.of(), List.of(), List.of(), List.of());
+    }
+
+    public Table(String name, String type, List<Column> columns, List<PrimaryKey> primaryKeys,
+            List<ForeignKey> foreignKeys, List<Index> indexes) {
+        this(name, type, null, columns, primaryKeys, foreignKeys, indexes);
     }
 
     public Table {

@@ -11,7 +11,6 @@ public final class ExportStrategyFactory {
         STRATEGIES.put(ExportFormat.CSV, new CsvExportStrategy());
         STRATEGIES.put(ExportFormat.JSON, new JsonExportStrategy());
         STRATEGIES.put(ExportFormat.SQL_INSERT, new SqlInsertExportStrategy());
-        STRATEGIES.put(ExportFormat.TSV, new TsvExportStrategy());
     }
 
     private ExportStrategyFactory() {

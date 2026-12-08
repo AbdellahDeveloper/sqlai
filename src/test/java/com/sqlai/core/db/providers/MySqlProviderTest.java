@@ -3,6 +3,7 @@ package com.sqlai.core.db.providers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -10,12 +11,14 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Properties;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.mysql.cj.conf.ConnectionUrl;
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.db.provider.MySqlProvider;
 
@@ -107,6 +110,59 @@ class MySqlProviderTest {
         }
     }
 
+    @Test
+    @DisplayName("Test MySqlProvider enables allowMultiQueries only for script connections on parameter config")
+    void testBuildConnectionPropertiesForParameters() {
+        ConnectionConfig config = new ConnectionConfig(HOST, PORT, DATABASE, USERNAME, true, PASSWORD);
+        String url = provider.buildConnectionUrl(config);
+        Properties standardProperties = provider.buildConnectionProperties(config, false);
+        Properties scriptProperties = provider.buildConnectionProperties(config, true);
+
+        assertEquals("jdbc:mysql://localhost:3306/sqlai_db", url);
+        assertNull(standardProperties.getProperty("allowMultiQueries"));
+        assertEquals("true", scriptProperties.getProperty("allowMultiQueries"));
+        assertEquals(USERNAME, scriptProperties.getProperty("user"));
+        assertEquals(PASSWORD, scriptProperties.getProperty("password"));
+
+        ConnectionUrl parsed = ConnectionUrl.getConnectionUrlInstance(url, scriptProperties);
+        assertEquals("true", parsed.getOriginalProperties().get("allowMultiQueries"));
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider enables allowMultiQueries for script connections without clobbering credentials")
+    void testBuildConnectionPropertiesForConnectionString() {
+        String connectionUrl = "jdbc:mysql://" + USERNAME + ":" + PASSWORD + "@" + HOST + ":" + PORT + "/" + DATABASE;
+        ConnectionConfig config = new ConnectionConfig(connectionUrl);
+        String url = provider.buildConnectionUrl(config);
+        Properties standardProperties = provider.buildConnectionProperties(config, false);
+        Properties scriptProperties = provider.buildConnectionProperties(config, true);
+
+        assertEquals(connectionUrl, url);
+        assertNull(standardProperties.getProperty("allowMultiQueries"));
+        assertEquals("true", scriptProperties.getProperty("allowMultiQueries"));
+        assertFalse(scriptProperties.containsKey("user"));
+        assertFalse(scriptProperties.containsKey("password"));
+
+        ConnectionUrl parsed = ConnectionUrl.getConnectionUrlInstance(url, scriptProperties);
+        assertEquals("true", parsed.getOriginalProperties().get("allowMultiQueries"));
+        assertEquals(USERNAME, parsed.getMainHost().getUser());
+        assertEquals(PASSWORD, parsed.getMainHost().getPassword());
+    }
+
+    @Test
+    @DisplayName("Test MySqlProvider executes multi-statement script at once")
+    void testExecuteMultiStatementScript() throws SQLException {
+        ensureDatabaseReachable();
+
+        ConnectionConfig config = new ConnectionConfig(HOST, PORT, DATABASE, USERNAME, true, PASSWORD);
+        try (Connection connection = provider.createScriptConnection(config)) {
+            provider.executeScript(
+                    connection,
+                    "CREATE TEMPORARY TABLE tmp_multi_test (id INT PRIMARY KEY); " +
+                            "INSERT INTO tmp_multi_test (id) VALUES (1);");
+        }
+    }
+
     private void ensureDatabaseReachable() {
         boolean reachable = isPortReachable(HOST, PORT);
         if (!reachable) {
@@ -115,7 +171,8 @@ class MySqlProviderTest {
             System.out.println("Please run: docker compose -d up!");
             System.out.println("================================================================================");
         }
-        Assumptions.assumeTrue(reachable, "No database existing on port " + PORT + ". Please run: docker compose -d up!");
+        Assumptions.assumeTrue(reachable,
+                "No database existing on port " + PORT + ". Please run: docker compose -d up!");
     }
 
     private boolean isPortReachable(String host, int port) {

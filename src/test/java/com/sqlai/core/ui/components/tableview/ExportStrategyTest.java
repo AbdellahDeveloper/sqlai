@@ -51,14 +51,5 @@ class ExportStrategyTest {
         assertTrue(sql.contains("INSERT INTO users (ID, NAME) VALUES (1, 'Alice');"));
         assertTrue(sql.contains("INSERT INTO users (ID, NAME) VALUES (2, 'Bob, with comma');"));
     }
-
-    @Test
-    void testTsvExport() {
-        DataExportStrategy strategy = ExportStrategyFactory.getStrategy(ExportFormat.TSV);
-        String tsv = strategy.export(testColumns, testRows, "users");
-
-        assertTrue(tsv.contains("ID\tNAME"));
-        assertTrue(tsv.contains("1\tAlice"));
-    }
 }
 

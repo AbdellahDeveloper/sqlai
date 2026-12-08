@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -235,5 +236,17 @@ class MetadataRepositoryTest {
     void testGetCompletionDatabases() throws SQLException {
         Map<String, List<String>> databases = repository.getCompletionDatabases();
         assertNotNull(databases);
+    }
+
+    @Test
+    @DisplayName("Test Table record preserves optional schema")
+    void testTableSchemaField() {
+        Table withoutSchema = new Table("users", "TABLE");
+        assertEquals("users", withoutSchema.name());
+        assertNull(withoutSchema.schema());
+
+        Table withSchema = new Table("users", "TABLE", "sakila");
+        assertEquals("users", withSchema.name());
+        assertEquals("sakila", withSchema.schema());
     }
 }

@@ -1,8 +1,8 @@
 package com.sqlai.core.db;
 
 import java.sql.Connection;
-
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 
 import com.sqlai.core.db.dto.ConnectionConfig;
@@ -18,6 +18,25 @@ public interface DatabaseProvider {
     String getConnectionStringTemplate();
 
     Connection createConnection(ConnectionConfig config) throws SQLException;
+
+    default Connection createScriptConnection(ConnectionConfig config) throws SQLException {
+        return createConnection(config);
+    }
+
+    default void executeScript(Connection connection, String script) throws SQLException {
+        if (connection == null || script == null || script.isBlank()) {
+            return;
+        }
+        try (Statement statement = connection.createStatement()) {
+            drainResults(statement, statement.execute(script));
+        }
+    }
+
+    static void drainResults(Statement statement, boolean hasResultSet) throws SQLException {
+        while (hasResultSet || statement.getUpdateCount() != -1) {
+            hasResultSet = statement.getMoreResults();
+        }
+    }
 
     default boolean testConnection(ConnectionConfig config) {
         long startTime = System.currentTimeMillis();

@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -249,9 +248,8 @@ public class WorkspaceController {
 		ConnectionConfig config = buildConfig();
 
 		Thread thread = new Thread(() -> {
-			try (Connection connection = provider.createConnection(config);
-					Statement jdbcStatement = connection.createStatement()) {
-				jdbcStatement.execute(script);
+			try (Connection connection = provider.createScriptConnection(config)) {
+				provider.executeScript(connection, script);
 				Platform.runLater(this::refreshCompletionMetadata);
 			} catch (SQLException ex) {
 				AlertNotificationService.getInstance().show(NotificationType.ERROR, ex.getMessage(), ex);
@@ -309,8 +307,15 @@ public class WorkspaceController {
 			return;
 		}
 
+		String schemaName = (table.schema() != null && !table.schema().isBlank())
+				? table.schema()
+				: (project != null ? project.getDatabaseName() : null);
+		String tabKey = (schemaName != null && !schemaName.isBlank())
+				? schemaName + "." + table.name()
+				: table.name();
+
 		for (Tab existingTab : tableTabPane.getTabs()) {
-			if (table.name().equals(existingTab.getUserData())) {
+			if (tabKey.equals(existingTab.getUserData())) {
 				tableTabPane.getSelectionModel().select(existingTab);
 				activateTableViewTab();
 				return;
@@ -318,7 +323,7 @@ public class WorkspaceController {
 		}
 
 		Tab tab = new Tab(table.name());
-		tab.setUserData(table.name());
+		tab.setUserData(tabKey);
 		tab.setClosable(true);
 		FontIcon icon = new FontIcon(table.isView() ? "fas-eye" : "fas-table");
 		icon.setIconSize(12);
@@ -326,7 +331,7 @@ public class WorkspaceController {
 
 		TableViewComponent viewer = new TableViewComponent(
 				table.name(),
-				project != null ? project.getDatabaseName() : null,
+				schemaName,
 				project != null ? project.getDbType() : "generic",
 				this::createConnection
 		);
