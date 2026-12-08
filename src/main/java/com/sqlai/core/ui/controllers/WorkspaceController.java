@@ -236,6 +236,14 @@ public class WorkspaceController {
 	}
 
 	private void runScript(String script) {
+		runScript(script, null, false);
+	}
+
+	private void runStatement(String statement, String precedingUseDb) {
+		runScript(statement, precedingUseDb, true);
+	}
+
+	private void runScript(String script, String precedingUseDb, boolean useDefaultDb) {
 		if (project == null || script == null || script.isBlank()) {
 			return;
 		}
@@ -246,10 +254,16 @@ public class WorkspaceController {
 		}
 
 		ConnectionConfig config = buildConfig();
+		String dbToUse = (precedingUseDb != null && !precedingUseDb.isBlank())
+				? precedingUseDb
+				: project.getDatabaseName();
 
 		Thread thread = new Thread(() -> {
 			try (Connection connection = provider.createConnection(config);
 					Statement jdbcStatement = connection.createStatement()) {
+				if (useDefaultDb && dbToUse != null && !dbToUse.isBlank()) {
+					jdbcStatement.execute("USE " + dbToUse + ";");
+				}
 				jdbcStatement.execute(script);
 				Platform.runLater(this::refreshCompletionMetadata);
 			} catch (SQLException ex) {
@@ -374,7 +388,7 @@ public class WorkspaceController {
 			}
 			completionProviders.add(cp);
 
-			SqlRunGutter runGutter = new SqlRunGutter(monacoFX.getWebEngine(), this::runScript);
+			SqlRunGutter runGutter = new SqlRunGutter(monacoFX.getWebEngine(), this::runStatement);
 			runGutter.install();
 
 			monacoFX.getEditor().getDocument().setText(content);
