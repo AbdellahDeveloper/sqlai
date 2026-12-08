@@ -220,11 +220,16 @@ public class MetadataRepository {
 
         try (ResultSet rs = dbMeta.getTables(database, schema, "%", types != null ? types : new String[] {"TABLE", "VIEW"})) {
             while (rs.next()) {
+                String tableCat = rs.getString("TABLE_CAT");
                 String tableSchem = rs.getString("TABLE_SCHEM");
                 if (schema == null && isSystemSchema(tableSchem)) {
                     continue;
                 }
-                tables.add(new Table(rs.getString("TABLE_NAME"), rs.getString("TABLE_TYPE")));
+                if (database == null && isSystemDatabase(tableCat)) {
+                    continue;
+                }
+                String effectiveSchema = (tableSchem != null && !tableSchem.isBlank()) ? tableSchem : tableCat;
+                tables.add(new Table(rs.getString("TABLE_NAME"), rs.getString("TABLE_TYPE"), effectiveSchema));
             }
         }
 

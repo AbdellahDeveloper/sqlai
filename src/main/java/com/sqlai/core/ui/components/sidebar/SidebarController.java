@@ -165,7 +165,22 @@ public class SidebarController {
                                 || node.type() == DatabaseTreeNode.NodeType.VIEW)
                                 && node.payload() instanceof Table table) {
                             if (tableSelectHandler != null) {
-                                tableSelectHandler.accept(table);
+                                Table selectedTable = table;
+                                if (selectedTable.schema() == null || selectedTable.schema().isBlank()) {
+                                    String ancestorSchema = findAncestorSchema(selected);
+                                    if (ancestorSchema != null) {
+                                        selectedTable = new Table(
+                                                selectedTable.name(),
+                                                selectedTable.type(),
+                                                ancestorSchema,
+                                                selectedTable.columns(),
+                                                selectedTable.primaryKeys(),
+                                                selectedTable.foreignKeys(),
+                                                selectedTable.indexes()
+                                        );
+                                    }
+                                }
+                                tableSelectHandler.accept(selectedTable);
                             }
                         } else if ((node.type() == DatabaseTreeNode.NodeType.FOREIGN_KEY
                                 || node.type() == DatabaseTreeNode.NodeType.COLUMN_FK
@@ -600,6 +615,19 @@ public class SidebarController {
 
     public void setOnTableSelected(Consumer<Table> handler) {
         this.tableSelectHandler = handler;
+    }
+
+    private String findAncestorSchema(TreeItem<DatabaseTreeNode> item) {
+        TreeItem<DatabaseTreeNode> current = item != null ? item.getParent() : null;
+        while (current != null) {
+            DatabaseTreeNode value = current.getValue();
+            if (value != null && value.type() == DatabaseTreeNode.NodeType.SCHEMA
+                    && value.name() != null && !value.name().isBlank()) {
+                return value.name();
+            }
+            current = current.getParent();
+        }
+        return null;
     }
 
     public void setOnFileOpen(Consumer<File> handler) {
