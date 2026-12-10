@@ -6,7 +6,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -26,7 +28,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-import com.sqlai.core.ui.components.terminal.TerminalManagerPane;
 import com.sqlai.core.db.DatabaseRegistry;
 import com.sqlai.core.db.MetadataRepository;
 import com.sqlai.core.db.dto.ConnectionConfig;
@@ -36,7 +37,10 @@ import com.sqlai.core.project.service.DefaultProjectService;
 import com.sqlai.core.ui.components.editor.SqlCompletionProvider;
 import com.sqlai.core.ui.components.editor.SqlRunGutter;
 import com.sqlai.core.ui.components.sidebar.SidebarController;
+import com.sqlai.core.ui.components.tableview.model.QueryResult;
+import com.sqlai.core.ui.components.tableview.service.TableDataService;
 import com.sqlai.core.ui.components.tableview.view.TableViewComponent;
+import com.sqlai.core.ui.components.terminal.TerminalManagerPane;
 import com.sqlai.core.ui.services.AlertNotificationService;
 import com.sqlai.core.ui.services.NotificationType;
 
@@ -46,18 +50,17 @@ import javafx.collections.ListChangeListener;
 import javafx.event.Event;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
@@ -68,7 +71,6 @@ import javafx.scene.input.TransferMode;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
-import javafx.beans.binding.Bindings;
 
 public class WorkspaceController {
 
@@ -135,7 +137,11 @@ public class WorkspaceController {
 	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
 	private TerminalManagerPane terminalManagerPane;
 
+	private static final String RESULT_TAB_KEY = "__query_result__";
+
+	private final SplitPane sqlEditorSplitPane = new SplitPane();
 	private final TabPane scriptTabPane = new TabPane();
+	private final TabPane resultTabPane = new TabPane();
 	private final TabPane tableTabPane = new TabPane();
 	private final List<SqlCompletionProvider> completionProviders = new ArrayList<>();
 	private Map<String, List<String>> cachedSchema;
@@ -174,7 +180,15 @@ public class WorkspaceController {
 		runButton.setTooltip(new Tooltip("Run"));
 
 		scriptTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
-		sqlEditorTab.setContent(scriptTabPane);
+		resultTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
+		resultTabPane.getTabs().addListener((ListChangeListener<Tab>) change -> {
+			if (resultTabPane.getTabs().isEmpty()) {
+				sqlEditorSplitPane.getItems().remove(resultTabPane);
+			}
+		});
+		sqlEditorSplitPane.setOrientation(Orientation.VERTICAL);
+		sqlEditorSplitPane.getItems().add(scriptTabPane);
+		sqlEditorTab.setContent(sqlEditorSplitPane);
 		tableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
 		tableViewTab.setContent(tableTabPane);
 		runButton.setOnAction(e -> {
@@ -272,13 +286,31 @@ public class WorkspaceController {
 				: project.getDatabaseName();
 
 		Thread thread = new Thread(() -> {
-			try (Connection connection = provider.createConnection(config);
+			try (Connection connection = provider.createScriptConnection(config);
 					Statement jdbcStatement = connection.createStatement()) {
 				if (useDefaultDb && dbToUse != null && !dbToUse.isBlank()) {
 					jdbcStatement.execute("USE " + dbToUse + ";");
 				}
-				jdbcStatement.execute(script);
-				Platform.runLater(this::refreshCompletionMetadata);
+				long startTime = System.currentTimeMillis();
+				long queryStart = System.currentTimeMillis();
+				boolean hasResultSet = jdbcStatement.execute(script);
+				long queryTime = System.currentTimeMillis() - queryStart;
+				QueryResult lastResult = null;
+				while (hasResultSet || jdbcStatement.getUpdateCount() != -1) {
+					if (hasResultSet) {
+						try (ResultSet rs = jdbcStatement.getResultSet()) {
+							lastResult = TableDataService.readResultSet(rs, Set.of(), queryTime, startTime);
+						}
+					}
+					hasResultSet = jdbcStatement.getMoreResults();
+				}
+				QueryResult resultToShow = lastResult;
+				Platform.runLater(() -> {
+					refreshCompletionMetadata();
+					if (resultToShow != null) {
+						openResultTab(resultToShow);
+					}
+				});
 			} catch (SQLException ex) {
 				AlertNotificationService.getInstance().show(NotificationType.ERROR, ex.getMessage(), ex);
 			}
@@ -370,13 +402,55 @@ public class WorkspaceController {
 		activateTableViewTab();
 	}
 
-	private void activateTableViewTab() {
-		TabPane containingPane = findContainingPane(tableViewTab);
-		if (containingPane != null) {
-			if (!containingPane.getTabs().contains(tableViewTab)) {
-				tableViewTabMenuItem.setSelected(true);
+	public void openResultTab(QueryResult result) {
+		if (result == null) {
+			return;
+		}
+		if (!Platform.isFxApplicationThread()) {
+			Platform.runLater(() -> openResultTab(result));
+			return;
+		}
+
+		if (!sqlEditorSplitPane.getItems().contains(resultTabPane)) {
+			sqlEditorSplitPane.getItems().add(resultTabPane);
+			sqlEditorSplitPane.setDividerPositions(0.6);
+		}
+
+		for (Tab existingTab : resultTabPane.getTabs()) {
+			if (RESULT_TAB_KEY.equals(existingTab.getUserData())
+					&& existingTab.getContent() instanceof TableViewComponent viewer) {
+				viewer.displayQueryResult(result);
+				resultTabPane.getSelectionModel().select(existingTab);
+				activateTab(sqlEditorTab, sqlEditorTabMenuItem);
+				return;
 			}
-			containingPane.getSelectionModel().select(tableViewTab);
+		}
+
+		Tab tab = new Tab("Result");
+		tab.setUserData(RESULT_TAB_KEY);
+		tab.setClosable(true);
+		FontIcon icon = new FontIcon("fas-table");
+		icon.setIconSize(12);
+		tab.setGraphic(icon);
+
+		TableViewComponent viewer = new TableViewComponent("Result", result);
+		tab.setContent(viewer);
+		resultTabPane.getTabs().add(tab);
+		resultTabPane.getSelectionModel().select(tab);
+		activateTab(sqlEditorTab, sqlEditorTabMenuItem);
+	}
+
+	private void activateTableViewTab() {
+		activateTab(tableViewTab, tableViewTabMenuItem);
+	}
+
+	private void activateTab(Tab tab, CheckMenuItem menuItem) {
+		TabPane containingPane = findContainingPane(tab);
+		if (containingPane != null) {
+			if (!containingPane.getTabs().contains(tab)) {
+				menuItem.setSelected(true);
+			}
+			containingPane.getSelectionModel().select(tab);
 		}
 	}
 
@@ -722,3 +796,4 @@ public class WorkspaceController {
 		terminalTab.setOnClosed(e -> terminalManagerPane.closeAll());
 	}
 }
+

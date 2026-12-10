@@ -76,6 +76,10 @@ public class RecordPresentationStrategy implements ViewPresentationStrategy {
         this.cellEditCallback = callback;
     }
 
+    public void setEditable(boolean editable) {
+        recordTable.setEditable(editable);
+    }
+
     @Override
     public String getName() {
         return "Record";
