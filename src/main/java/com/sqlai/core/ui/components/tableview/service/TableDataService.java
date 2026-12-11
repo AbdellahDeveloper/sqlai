@@ -33,47 +33,18 @@ public class TableDataService {
                 long startTime = System.currentTimeMillis();
                 String sql = dialect.buildSelectQuery(request);
 
-                List<DataColumn> columns = new ArrayList<>();
-                List<DataRow> rows = new ArrayList<>();
-                long queryTime;
-
+                QueryResult partial;
                 try (Statement stmt = conn.createStatement()) {
                     long queryStart = System.currentTimeMillis();
                     try (ResultSet rs = stmt.executeQuery(sql)) {
-                        queryTime = System.currentTimeMillis() - queryStart;
-                        ResultSetMetaData md = rs.getMetaData();
-                        int colCount = md.getColumnCount();
-
-                        for (int i = 1; i <= colCount; i++) {
-                            String colName = md.getColumnLabel(i);
-                            String typeName = md.getColumnTypeName(i);
-                            int sqlType = md.getColumnType(i);
-                            boolean isNullable = md.isNullable(i) != ResultSetMetaData.columnNoNulls;
-                            boolean isAutoIncrement = false;
-                            try {
-                                isAutoIncrement = md.isAutoIncrement(i);
-                            } catch (SQLException ignored) {
-                            }
-                            boolean isPk = pkNames.contains(colName.toLowerCase());
-
-                            ColumnTypeCategory cat = ColumnTypeCategory.fromSqlType(sqlType, typeName);
-                            columns.add(new DataColumn(i - 1, colName, typeName, cat, isPk, isNullable, isAutoIncrement));
-                        }
-
-                        int rowIndex = 0;
-                        while (rs.next()) {
-                            List<Object> values = new ArrayList<>(colCount);
-                            for (int i = 1; i <= colCount; i++) {
-                                values.add(rs.getObject(i));
-                            }
-                            rows.add(new DataRow(rowIndex++, values));
-                        }
+                        long queryTime = System.currentTimeMillis() - queryStart;
+                        partial = readResultSet(rs, pkNames, queryTime, startTime);
                     }
                 }
 
                 long totalFetchTime = System.currentTimeMillis() - startTime;
 
-                int totalCount = rows.size();
+                int totalCount = partial.rows().size();
                 try {
                     String countSql = dialect.buildCountQuery(request);
                     try (Statement countStmt = conn.createStatement();
@@ -85,11 +56,46 @@ public class TableDataService {
                 } catch (SQLException ignored) {
                 }
 
-                return new QueryResult(columns, rows, totalCount, queryTime, totalFetchTime);
+                return new QueryResult(partial.columns(), partial.rows(), totalCount, partial.queryTimeMs(), totalFetchTime);
             } catch (SQLException e) {
                 throw new RuntimeException(e);
             }
         }, executor);
+    }
+
+    public static QueryResult readResultSet(ResultSet rs, Set<String> pkNames, long queryTimeMs, long fetchStartTimeMs) throws SQLException {
+        List<DataColumn> columns = new ArrayList<>();
+        List<DataRow> rows = new ArrayList<>();
+        ResultSetMetaData md = rs.getMetaData();
+        int colCount = md.getColumnCount();
+
+        for (int i = 1; i <= colCount; i++) {
+            String colName = md.getColumnLabel(i);
+            String typeName = md.getColumnTypeName(i);
+            int sqlType = md.getColumnType(i);
+            boolean isNullable = md.isNullable(i) != ResultSetMetaData.columnNoNulls;
+            boolean isAutoIncrement = false;
+            try {
+                isAutoIncrement = md.isAutoIncrement(i);
+            } catch (SQLException ignored) {
+            }
+            boolean isPk = pkNames != null && pkNames.contains(colName.toLowerCase());
+
+            ColumnTypeCategory cat = ColumnTypeCategory.fromSqlType(sqlType, typeName);
+            columns.add(new DataColumn(i - 1, colName, typeName, cat, isPk, isNullable, isAutoIncrement));
+        }
+
+        int rowIndex = 0;
+        while (rs.next()) {
+            List<Object> values = new ArrayList<>(colCount);
+            for (int i = 1; i <= colCount; i++) {
+                values.add(rs.getObject(i));
+            }
+            rows.add(new DataRow(rowIndex++, values));
+        }
+
+        long fetchTimeMs = System.currentTimeMillis() - fetchStartTimeMs;
+        return new QueryResult(columns, rows, rows.size(), queryTimeMs, fetchTimeMs);
     }
 
     private Set<String> getPrimaryKeyNames(Connection conn, String schema, String table) {

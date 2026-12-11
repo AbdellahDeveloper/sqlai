@@ -33,6 +33,7 @@ public class GridPresentationStrategy implements ViewPresentationStrategy {
     private Runnable addRowCallback;
     private Runnable duplicateRowCallback;
     private Runnable deleteRowCallback;
+    private boolean readOnly;
 
     public GridPresentationStrategy() {
         tableView.setItems(rows);
@@ -46,28 +47,30 @@ public class GridPresentationStrategy implements ViewPresentationStrategy {
 
         tableView.setRowFactory(tv -> {
             TableRow<DataRow> row = new TableRow<>();
-            ContextMenu rowMenu = createRowContextMenu();
-            ContextMenu emptyMenu = createEmptyContextMenu();
+            if (!readOnly) {
+                ContextMenu rowMenu = createRowContextMenu();
+                ContextMenu emptyMenu = createEmptyContextMenu();
 
-            row.setOnContextMenuRequested(e -> {
-                if (row.isEmpty()) {
-                    tv.getSelectionModel().clearSelection();
-                } else if (!tv.getSelectionModel().isSelected(row.getIndex())) {
-                    tv.getSelectionModel().clearAndSelect(row.getIndex());
-                }
-            });
+                row.setOnContextMenuRequested(e -> {
+                    if (row.isEmpty()) {
+                        tv.getSelectionModel().clearSelection();
+                    } else if (!tv.getSelectionModel().isSelected(row.getIndex())) {
+                        tv.getSelectionModel().clearAndSelect(row.getIndex());
+                    }
+                });
 
-            row.contextMenuProperty().bind(
-                    Bindings.when(row.emptyProperty())
-                            .then(emptyMenu)
-                            .otherwise(rowMenu)
-            );
+                row.contextMenuProperty().bind(
+                        Bindings.when(row.emptyProperty())
+                                .then(emptyMenu)
+                                .otherwise(rowMenu)
+                );
+            }
             return row;
         });
 
         ContextMenu tableEmptyMenu = createEmptyContextMenu();
         tableView.setOnContextMenuRequested(e -> {
-            if (tableView.getSelectionModel().isEmpty()) {
+            if (!readOnly && tableView.getSelectionModel().isEmpty()) {
                 tableEmptyMenu.show(tableView, e.getScreenX(), e.getScreenY());
             }
         });
@@ -131,6 +134,11 @@ public class GridPresentationStrategy implements ViewPresentationStrategy {
 
     public void setRowSelectCallback(Consumer<DataRow> callback) {
         this.rowSelectCallback = callback;
+    }
+
+    public void setReadOnly(boolean readOnly) {
+        this.readOnly = readOnly;
+        tableView.setEditable(!readOnly);
     }
 
     public TableView<DataRow> getTableView() {

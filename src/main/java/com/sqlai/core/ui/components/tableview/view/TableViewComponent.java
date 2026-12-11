@@ -46,6 +46,7 @@ public class TableViewComponent extends BorderPane {
     private final ConnectionSupplier connectionSupplier;
     private final DatabaseDialectStrategy dialect;
     private final TableDataService service;
+    private final boolean readOnlyResult;
     private final TableCommandManager commandManager = new TableCommandManager();
 
     private final List<DataColumn> columns = new ArrayList<>();
@@ -66,6 +67,8 @@ public class TableViewComponent extends BorderPane {
 
     @FXML private StackPane centerContainer;
     @FXML private ProgressIndicator loadingIndicator;
+    @FXML private HBox topBar;
+    @FXML private HBox actionsBar;
     @FXML private VBox modeSidebar;
     @FXML private TextField filterField;
     @FXML private Button filterHelpBtn;
@@ -75,7 +78,13 @@ public class TableViewComponent extends BorderPane {
     @FXML private Label statusLabel;
     @FXML private Button saveBtn;
     @FXML private Button cancelBtn;
+    @FXML private Button applyFilterBtn;
+    @FXML private Button filterSettingsBtn;
+    @FXML private Button refreshBtn;
     @FXML private Button columnsBtn;
+    @FXML private Button addRowBtn;
+    @FXML private Button duplicateRowBtn;
+    @FXML private Button deleteRowBtn;
     @FXML private Button firstPageBtn;
     @FXML private Button prevPageBtn;
     @FXML private Button nextPageBtn;
@@ -89,11 +98,49 @@ public class TableViewComponent extends BorderPane {
         this.connectionSupplier = connectionSupplier;
         this.dialect = DialectStrategyFactory.getStrategy(dbType);
         this.service = new TableDataService(connectionSupplier);
+        this.readOnlyResult = false;
 
         loadFxml();
         initializeControls();
         wireCallbacks();
         loadData();
+    }
+
+    public TableViewComponent(String title, QueryResult result) {
+        this.tableName = title != null && !title.isBlank() ? title : "Result";
+        this.schemaName = null;
+        this.dbType = "generic";
+        this.connectionSupplier = null;
+        this.dialect = DialectStrategyFactory.getStrategy("generic");
+        this.service = null;
+        this.readOnlyResult = true;
+
+        loadFxml();
+        initializeControls();
+        configureReadOnlyMode();
+        wireCallbacks();
+        displayQueryResult(result);
+    }
+
+    private void configureReadOnlyMode() {
+        setLeft(null);
+        gridStrategy.setReadOnly(true);
+        recordStrategy.setEditable(false);
+
+        Node countBox = countLabel.getParent();
+        actionsBar.getChildren().removeAll(countBox, exportBtn);
+        hideNode(actionsBar);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        topBar.getChildren().setAll(spacer, countBox, exportBtn, columnsBtn);
+    }
+
+    private static void hideNode(Node node) {
+        if (node != null) {
+            node.setVisible(false);
+            node.setManaged(false);
+        }
     }
 
     private void loadFxml() {
@@ -117,7 +164,9 @@ public class TableViewComponent extends BorderPane {
         cancelBtn.visibleProperty().bind(commandManager.dirtyProperty());
         cancelBtn.managedProperty().bind(cancelBtn.visibleProperty());
 
-        populateModeSidebar();
+        if (!readOnlyResult) {
+            populateModeSidebar();
+        }
         populateExportMenu();
         updatePaginationButtons();
     }
@@ -269,6 +318,12 @@ public class TableViewComponent extends BorderPane {
     }
 
     private void wireCallbacks() {
+        gridStrategy.setRowSelectCallback(row -> recordStrategy.onSelectedRowChanged(row));
+
+        if (readOnlyResult) {
+            return;
+        }
+
         java.util.function.BiConsumer<DataRow, Integer> editCallback = (row, colIndex) -> {
             DataColumn col = columns.get(colIndex);
             Object oldVal = row.getOriginalValue(colIndex);
@@ -287,10 +342,6 @@ public class TableViewComponent extends BorderPane {
             loadData();
         });
 
-        gridStrategy.setRowSelectCallback(row -> {
-            recordStrategy.onSelectedRowChanged(row);
-        });
-
         gridStrategy.setAddRowCallback(this::addNewRow);
         gridStrategy.setDuplicateRowCallback(this::duplicateSelectedRow);
         gridStrategy.setDeleteRowCallback(this::deleteSelectedRows);
@@ -304,7 +355,33 @@ public class TableViewComponent extends BorderPane {
         }
     }
 
+    public void displayQueryResult(QueryResult result) {
+        if (result == null) {
+            return;
+        }
+        this.currentResult = result;
+        this.columns.clear();
+        this.columns.addAll(result.columns());
+        this.rows.clear();
+        this.rows.addAll(result.rows());
+        this.commandManager.clear();
+
+        activeStrategy.updateData(result, columns);
+        centerContainer.getChildren().setAll(activeStrategy.getViewNode());
+
+        countLabel.setText(String.valueOf(result.totalRowCount()));
+        String timeStr = result.fetchedAt().format(TIME_FORMATTER);
+        double totalSec = result.fetchTimeMs() / 1000.0;
+        double querySec = result.queryTimeMs() / 1000.0;
+        statusLabel.setText(String.format("%d row(s) fetched - %.3fs (%.3fs fetch), on %s",
+                result.rows().size(), totalSec, querySec, timeStr));
+        updatePaginationButtons();
+    }
+
     public void loadData() {
+        if (readOnlyResult || service == null) {
+            return;
+        }
         centerContainer.getChildren().setAll(loadingIndicator);
         statusLabel.setText("Fetching data...");
 
@@ -318,25 +395,8 @@ public class TableViewComponent extends BorderPane {
                 .offset(currentPage * pageSize)
                 .build();
 
-        service.fetchData(request, dialect).thenAcceptAsync(result -> {
-            this.currentResult = result;
-            this.columns.clear();
-            this.columns.addAll(result.columns());
-            this.rows.clear();
-            this.rows.addAll(result.rows());
-            this.commandManager.clear();
-
-            activeStrategy.updateData(result, columns);
-            centerContainer.getChildren().setAll(activeStrategy.getViewNode());
-
-            countLabel.setText(String.valueOf(result.totalRowCount()));
-            String timeStr = result.fetchedAt().format(TIME_FORMATTER);
-            double totalSec = result.fetchTimeMs() / 1000.0;
-            double querySec = result.queryTimeMs() / 1000.0;
-            statusLabel.setText(String.format("%d row(s) fetched - %.3fs (%.3fs fetch), on %s",
-                    result.rows().size(), totalSec, querySec, timeStr));
-            updatePaginationButtons();
-        }, Platform::runLater).exceptionallyAsync(ex -> {
+        service.fetchData(request, dialect).thenAcceptAsync(this::displayQueryResult, Platform::runLater)
+                .exceptionallyAsync(ex -> {
             Throwable root = unwrapException(ex);
             centerContainer.getChildren().setAll(activeStrategy.getViewNode());
             statusLabel.setText("Error: " + root.getMessage());
