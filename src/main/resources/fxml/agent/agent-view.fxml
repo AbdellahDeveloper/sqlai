@@ -13,33 +13,33 @@
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane styleClass="agent-root" stylesheets="@../../styles/agent.css"
+<BorderPane stylesheets="@../../styles/agent.css"
             xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.sqlai.harness.ui.AgentViewController">
     <top>
-        <VBox spacing="4.0" styleClass="agent-header">
+        <VBox spacing="6.0" styleClass="agent-header">
             <HBox alignment="CENTER_LEFT" spacing="6.0">
-                <FontIcon iconLiteral="fas-robot" iconColor="#60a5fa" iconSize="14" />
+                <FontIcon iconLiteral="fas-robot" iconSize="14" />
                 <Label text="Agent" styleClass="agent-title" />
                 <Region HBox.hgrow="ALWAYS" />
-                <Button fx:id="newChatButton" onAction="#handleNewChat" styleClass="agent-icon-btn">
+                <Button fx:id="newChatButton" onAction="#handleNewChat">
                     <graphic>
-                        <FontIcon iconLiteral="fas-plus" iconColor="#9ca3af" iconSize="12" />
+                        <FontIcon iconLiteral="fas-plus" iconSize="12" />
                     </graphic>
                     <tooltip>
                         <Tooltip text="New Conversation" />
                     </tooltip>
                 </Button>
-                <Button fx:id="settingsButton" onAction="#handleOpenSettings" styleClass="agent-icon-btn">
+                <Button fx:id="settingsButton" onAction="#handleOpenSettings">
                     <graphic>
-                        <FontIcon iconLiteral="fas-cog" iconColor="#9ca3af" iconSize="12" />
+                        <FontIcon iconLiteral="fas-cog" iconSize="12" />
                     </graphic>
                     <tooltip>
                         <Tooltip text="Configure Models &amp; Harnesses" />
                     </tooltip>
                 </Button>
             </HBox>
-            <ComboBox fx:id="conversationSelector" maxWidth="Infinity" promptText="New Conversation" styleClass="composer-pill" />
+            <ComboBox fx:id="conversationSelector" maxWidth="Infinity" promptText="New Conversation" />
         </VBox>
     </top>
 
@@ -54,18 +54,17 @@
     <bottom>
         <VBox spacing="6.0">
             <padding>
-                <Insets top="8.0" right="10.0" bottom="10.0" left="10.0" />
+                <Insets top="8.0" right="8.0" bottom="8.0" left="8.0" />
             </padding>
             <VBox spacing="6.0" styleClass="composer-card">
                 <TextArea fx:id="promptInput" prefRowCount="3" wrapText="true"
-                          promptText="Ask anything about your database... (Enter to send, Shift+Enter for newline)"
-                          styleClass="composer-input" />
+                          promptText="Ask anything about your database... (Enter to send, Shift+Enter for newline)" />
                 <HBox alignment="CENTER_LEFT" spacing="6.0">
-                    <ComboBox fx:id="modeSelector" prefWidth="82.0" styleClass="composer-pill" />
-                    <ComboBox fx:id="harnessSelector" prefWidth="110.0" styleClass="composer-pill" />
-                    <ComboBox fx:id="modelSelector" HBox.hgrow="ALWAYS" maxWidth="Infinity" styleClass="composer-pill" />
-                    <Button fx:id="sendButton" text="Send" onAction="#handleSend" styleClass="composer-send-btn" />
-                    <Button fx:id="cancelButton" text="Stop" onAction="#handleCancel" visible="false" managed="false" styleClass="composer-cancel-btn" />
+                    <ComboBox fx:id="modeSelector" prefWidth="82.0" />
+                    <ComboBox fx:id="harnessSelector" prefWidth="110.0" />
+                    <ComboBox fx:id="modelSelector" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                    <Button fx:id="sendButton" text="Send" onAction="#handleSend" />
+                    <Button fx:id="cancelButton" text="Stop" onAction="#handleCancel" visible="false" managed="false" />
                 </HBox>
             </VBox>
         </VBox>

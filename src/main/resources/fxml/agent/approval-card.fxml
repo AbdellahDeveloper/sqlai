@@ -7,7 +7,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox spacing="8.0" styleClass="approval-card" stylesheets="@../../styles/agent.css"
+<VBox spacing="6.0" styleClass="approval-card" stylesheets="@../../styles/agent.css"
       xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.sqlai.harness.ui.ApprovalCardController">
     <HBox alignment="CENTER_LEFT" spacing="8.0">
@@ -16,10 +16,10 @@
     </HBox>
     <Label fx:id="reasonsLabel" text="" wrapText="true" styleClass="msg-body-label" />
     <TextArea fx:id="payloadArea" editable="false" prefRowCount="4" wrapText="true" styleClass="approval-sql" />
-    <TextField fx:id="rejectReasonField" promptText="Optional rejection reason..." styleClass="composer-pill" />
+    <TextField fx:id="rejectReasonField" promptText="Optional rejection reason..." />
     <HBox spacing="6.0">
-        <Button fx:id="approveOnceButton" text="Approve Once" onAction="#handleApproveOnce" styleClass="composer-send-btn" />
-        <Button fx:id="approveSessionButton" text="Approve Session" onAction="#handleApproveSession" styleClass="composer-pill" />
-        <Button fx:id="rejectButton" text="Reject" onAction="#handleReject" styleClass="composer-cancel-btn" />
+        <Button fx:id="approveOnceButton" text="Approve Once" onAction="#handleApproveOnce" />
+        <Button fx:id="approveSessionButton" text="Approve Session" onAction="#handleApproveSession" />
+        <Button fx:id="rejectButton" text="Reject" onAction="#handleReject" />
     </HBox>
 </VBox>
