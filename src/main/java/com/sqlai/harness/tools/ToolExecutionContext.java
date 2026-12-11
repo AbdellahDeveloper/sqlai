@@ -65,7 +65,7 @@ public class ToolExecutionContext {
         if (connectionConfig == null || dbType == null || dbType.isBlank()) {
             throw new SQLException("No active database connection configured");
         }
-        DatabaseProvider provider = DatabaseRegistry.get(dbType);
+        DatabaseProvider provider = getDatabaseProvider();
         if (provider == null) {
             throw new SQLException("Unsupported database type: " + dbType);
         }
@@ -76,7 +76,9 @@ public class ToolExecutionContext {
         if (dbType == null || dbType.isBlank()) {
             return null;
         }
-        return DatabaseRegistry.get(dbType);
+        return DatabaseRegistry.getById(dbType)
+                .or(() -> DatabaseRegistry.getByDisplayName(dbType))
+                .orElse(null);
     }
 
     public void registerActiveStatement(Statement statement) {

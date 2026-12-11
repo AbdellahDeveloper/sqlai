@@ -69,7 +69,7 @@
 							<tabs>
 								<Tab fx:id="aiAssistantTab" closable="false" text="AI Assistant">
 									<content>
-										<AnchorPane />
+										<fx:include fx:id="agentView" source="agent/agent-view.fxml" />
 									</content>
 								</Tab>
 							</tabs>

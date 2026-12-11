@@ -43,6 +43,8 @@ import com.sqlai.core.ui.components.tableview.view.TableViewComponent;
 import com.sqlai.core.ui.components.terminal.TerminalManagerPane;
 import com.sqlai.core.ui.services.AlertNotificationService;
 import com.sqlai.core.ui.services.NotificationType;
+import com.sqlai.harness.tools.EditorBridge;
+import com.sqlai.harness.ui.AgentViewController;
 
 import eu.mihosoft.monacofx.MonacoFX;
 import javafx.application.Platform;
@@ -130,6 +132,12 @@ public class WorkspaceController {
 
 	@FXML
 	private SidebarController sidebarViewController;
+
+	@FXML
+	private Node agentView;
+
+	@FXML
+	private AgentViewController agentViewController;
 
 	@FXML
 	private HBox editorActions;
@@ -249,6 +257,45 @@ public class WorkspaceController {
 			sidebarViewController.setOnTableSelected(this::openTableTab);
 			sidebarViewController.initProject(project);
 		}
+		if (agentViewController != null) {
+			agentViewController.setProjectContext(project, buildConfig(), createEditorBridge());
+		}
+	}
+
+	private EditorBridge createEditorBridge() {
+		return new EditorBridge() {
+			@Override
+			public String getActiveFileName() {
+				Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
+				return selected != null ? selected.getText() : "";
+			}
+
+			@Override
+			public String getEditorText() {
+				Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
+				if (selected != null && selected.getContent() instanceof MonacoFX fx) {
+					return fx.getEditor().getDocument().getText();
+				}
+				return "";
+			}
+
+			@Override
+			public String getSelectedText() {
+				return "";
+			}
+
+			@Override
+			public void insertSql(String sql) {
+				Platform.runLater(() -> {
+					Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
+					if (selected != null && selected.getContent() instanceof MonacoFX fx) {
+						String current = fx.getEditor().getDocument().getText();
+						String updated = current.isEmpty() ? sql : current + "\n" + sql;
+						fx.getEditor().getDocument().setText(updated);
+					}
+				});
+			}
+		};
 	}
 
 	private void registerTabVisibility(TabPane pane, Tab tab, CheckMenuItem menuItem) {

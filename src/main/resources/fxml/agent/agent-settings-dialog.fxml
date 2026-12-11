@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane prefHeight="500.0" prefWidth="720.0" styleClass="settings-root" stylesheets="@../../styles/agent.css"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.sqlai.harness.ui.AgentSettingsController">
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+            <tabs>
+                <Tab text="Models">
+                    <content>
+                        <SplitPane dividerPositions="0.34">
+                            <items>
+                                <VBox spacing="8.0">
+                                    <padding>
+                                        <Insets top="10.0" right="10.0" bottom="10.0" left="10.0" />
+                                    </padding>
+                                    <Label text="Saved Models (index.db)" styleClass="agent-title" />
+                                    <ListView fx:id="modelsListView" VBox.vgrow="ALWAYS" />
+                                    <HBox spacing="6.0">
+                                        <Button text="New Model" onAction="#handleNewModel" styleClass="composer-pill" />
+                                        <Button text="Delete" onAction="#handleDeleteModel" styleClass="composer-cancel-btn" />
+                                    </HBox>
+                                </VBox>
+                                <VBox spacing="10.0">
+                                    <padding>
+                                        <Insets top="14.0" right="14.0" bottom="14.0" left="14.0" />
+                                    </padding>
+                                    <Label text="Model Configuration" styleClass="agent-title" />
+                                    <GridPane hgap="10.0" vgap="10.0">
+                                        <Label text="Display Name:" GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="msg-body-label" />
+                                        <TextField fx:id="modelNameField" promptText="e.g. GPT-4o" GridPane.columnIndex="1" GridPane.rowIndex="0" prefWidth="280.0" />
+
+                                        <Label text="Provider:" GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="msg-body-label" />
+                                        <ComboBox fx:id="providerComboBox" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity" />
+
+                                        <Label text="Model ID:" GridPane.columnIndex="0" GridPane.rowIndex="2" styleClass="msg-body-label" />
+                                        <TextField fx:id="modelIdField" promptText="e.g. gpt-4o, claude-3-7-sonnet-20250219" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+
+                                        <Label text="API URL:" GridPane.columnIndex="0" GridPane.rowIndex="3" styleClass="msg-body-label" />
+                                        <TextField fx:id="apiUrlField" promptText="Optional (required for Ollama / OpenAI-compatible)" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+
+                                        <Label text="API Key:" GridPane.columnIndex="0" GridPane.rowIndex="4" styleClass="msg-body-label" />
+                                        <PasswordField fx:id="apiKeyField" promptText="Encrypted with .security/.master.key" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+
+                                        <Label text="Context Window:" GridPane.columnIndex="0" GridPane.rowIndex="5" styleClass="msg-body-label" />
+                                        <TextField fx:id="contextWindowField" text="128000" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                                    </GridPane>
+                                    <CheckBox fx:id="supportsToolsCheckBox" text="Supports Tool Calling" selected="true" styleClass="msg-body-label" />
+                                    <CheckBox fx:id="defaultModelCheckBox" text="Set as Default Model" styleClass="msg-body-label" />
+                                    <HBox spacing="8.0">
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Label fx:id="modelStatusLabel" text="" styleClass="msg-role-label" />
+                                        <Button text="Save Model" onAction="#handleSaveModel" styleClass="composer-send-btn" />
+                                    </HBox>
+                                </VBox>
+                            </items>
+                        </SplitPane>
+                    </content>
+                </Tab>
+
+                <Tab text="Harnesses">
+                    <content>
+                        <SplitPane dividerPositions="0.34">
+                            <items>
+                                <VBox spacing="8.0">
+                                    <padding>
+                                        <Insets top="10.0" right="10.0" bottom="10.0" left="10.0" />
+                                    </padding>
+                                    <Label text="External Harnesses" styleClass="agent-title" />
+                                    <ListView fx:id="harnessesListView" VBox.vgrow="ALWAYS" />
+                                    <HBox spacing="6.0">
+                                        <Button text="New Harness" onAction="#handleNewHarness" styleClass="composer-pill" />
+                                        <Button text="Delete" onAction="#handleDeleteHarness" styleClass="composer-cancel-btn" />
+                                    </HBox>
+                                </VBox>
+                                <VBox spacing="10.0">
+                                    <padding>
+                                        <Insets top="14.0" right="14.0" bottom="14.0" left="14.0" />
+                                    </padding>
+                                    <Label text="Harness Configuration (e.g. OpenCode)" styleClass="agent-title" />
+                                    <GridPane hgap="10.0" vgap="10.0">
+                                        <Label text="Name:" GridPane.columnIndex="0" GridPane.rowIndex="0" styleClass="msg-body-label" />
+                                        <TextField fx:id="harnessNameField" promptText="e.g. OpenCode" GridPane.columnIndex="1" GridPane.rowIndex="0" prefWidth="280.0" />
+
+                                        <Label text="Type:" GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="msg-body-label" />
+                                        <ComboBox fx:id="harnessTypeComboBox" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity" />
+
+                                        <Label text="Command:" GridPane.columnIndex="0" GridPane.rowIndex="2" styleClass="msg-body-label" />
+                                        <TextField fx:id="harnessCommandField" promptText="e.g. opencode" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+
+                                        <Label text="Default Args:" GridPane.columnIndex="0" GridPane.rowIndex="3" styleClass="msg-body-label" />
+                                        <TextField fx:id="harnessArgsField" promptText="e.g. run" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+
+                                        <Label text="Working Dir:" GridPane.columnIndex="0" GridPane.rowIndex="4" styleClass="msg-body-label" />
+                                        <TextField fx:id="harnessWorkDirField" promptText="Optional (defaults to project dir)" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                    </GridPane>
+                                    <CheckBox fx:id="harnessEnabledCheckBox" text="Enabled" selected="true" styleClass="msg-body-label" />
+                                    <HBox spacing="8.0">
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Label fx:id="harnessStatusLabel" text="" styleClass="msg-role-label" />
+                                        <Button text="Save Harness" onAction="#handleSaveHarness" styleClass="composer-send-btn" />
+                                    </HBox>
+                                </VBox>
+                            </items>
+                        </SplitPane>
+                    </content>
+                </Tab>
+            </tabs>
+        </TabPane>
+    </center>
+</BorderPane>
