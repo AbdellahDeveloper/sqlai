@@ -142,14 +142,15 @@
 				    </items>
 				</Menu>
 	            <!-- DATABASE MENU -->
-	            <Menu text="Database">
-	                <items>
-	                    <MenuItem fx:id="serverStatusMenuItem"
-	                              text="Server Status"/>
-	                    <MenuItem fx:id="connectDatabaseMenuItem"
-	                              text="Connect to DB"/>
-	                </items>
-	            </Menu>
+	           <Menu text="Database">
+				    <items>
+				        <MenuItem text="Server Status"
+				                  onAction="#handleServerStatus"/>
+				
+				        <MenuItem text="Connect to DB"
+				                  onAction="#handleConnectToDB"/>
+				    </items>
+				</Menu>
 	
 	            <!-- HELP MENU -->
 	            <Menu text="Help">

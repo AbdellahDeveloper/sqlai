@@ -10,6 +10,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.DatabaseMetaData;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -691,6 +692,126 @@ public class WorkspaceController {
 	                ex
 	        );
 	    }
+	}
+	
+	@FXML
+	private void handleServerStatus() {
+
+	    if (project == null) {
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.WARNING,
+	                "No active project. Open a database project first."
+	        );
+	        return;
+	    }
+
+	    var provider = DatabaseRegistry
+	            .getByDisplayName(project.getDbType())
+	            .orElse(null);
+
+	    if (provider == null) {
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.ERROR,
+	                "Database provider not found."
+	        );
+	        return;
+	    }
+
+	    ConnectionConfig config = buildConfig();
+
+	    workers.execute(() -> {
+	        try (Connection connection = provider.createConnection(config)) {
+
+	            DatabaseMetaData metadata = connection.getMetaData();
+
+	            String status = "Server: " + metadata.getDatabaseProductName()
+	                    + "\nVersion: " + metadata.getDatabaseProductVersion()
+	                    + "\nStatus: " + (connection.isValid(3)
+	                            ? "Connected"
+	                            : "Disconnected");
+
+	            Platform.runLater(() ->
+	                    AlertNotificationService.getInstance().show(
+	                            NotificationType.SUCCESS,
+	                            status
+	                    )
+	            );
+
+	        } catch (SQLException ex) {
+
+	            Platform.runLater(() ->
+	                    AlertNotificationService.getInstance().show(
+	                            NotificationType.ERROR,
+	                            "Server is unavailable: " + ex.getMessage(),
+	                            ex
+	                    )
+	            );
+	        }
+	    });
+	}
+	
+	@FXML
+	private void handleConnectToDB() {
+
+	    if (project == null) {
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.WARNING,
+	                "No active project. Please open a project first."
+	        );
+	        return;
+	    }
+
+	    var provider = DatabaseRegistry
+	            .getByDisplayName(project.getDbType())
+	            .orElse(null);
+
+	    if (provider == null) {
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.ERROR,
+	                "Database provider not found."
+	        );
+	        return;
+	    }
+
+	    ConnectionConfig config = buildConfig();
+
+	    workers.execute(() -> {
+
+	        try (Connection connection = provider.createConnection(config)) {
+
+	            if (connection.isValid(3)) {
+
+	                Platform.runLater(() -> {
+	                    refreshCompletionMetadata();
+
+	                    AlertNotificationService.getInstance().show(
+	                            NotificationType.SUCCESS,
+	                            "Successfully connected to "
+	                                    + provider.getDisplayName()
+	                    );
+	                });
+
+	            } else {
+
+	                Platform.runLater(() ->
+	                        AlertNotificationService.getInstance().show(
+	                                NotificationType.ERROR,
+	                                "Unable to establish database connection."
+	                        )
+	                );
+	            }
+
+	        } catch (SQLException ex) {
+
+	            Platform.runLater(() ->
+	                    AlertNotificationService.getInstance().show(
+	                            NotificationType.ERROR,
+	                            "Connection failed: " + ex.getMessage(),
+	                            ex
+	                    )
+	            );
+	        }
+	    });
 	}
 	
 	
