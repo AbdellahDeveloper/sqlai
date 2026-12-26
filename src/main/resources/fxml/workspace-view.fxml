@@ -36,20 +36,29 @@
 	
 	            <!-- EDIT MENU -->
 	            <Menu text="Edit">
-	                <items>
-	                    <MenuItem fx:id="undoMenuItem" text="Undo"/>
-	                    <MenuItem fx:id="redoMenuItem" text="Redo"/>
-	                    <SeparatorMenuItem/>
-	                    <MenuItem fx:id="cutMenuItem" text="Cut"/>
-	                    <MenuItem fx:id="copyMenuItem" text="Copy"/>
-	                    <MenuItem fx:id="pasteMenuItem" text="Paste"/>
-	                    <MenuItem fx:id="deleteMenuItem" text="Delete"/>
-	                    <SeparatorMenuItem/>
-	                    <MenuItem fx:id="findMenuItem" text="Find"/>
-	                    <MenuItem fx:id="preferencesMenuItem"
-	                              text="Preferences"/>
-	                </items>
-	            </Menu>
+	                 <items>
+					    <MenuItem text="Undo"
+					              onAction="#handleUndo"/>
+					    <MenuItem text="Redo"
+					              onAction="#handleRedo"/>
+					    <SeparatorMenuItem/>
+					
+					    <MenuItem text="Cut" 
+					              onAction="#handleCut"/>
+					    <MenuItem text="Copy" 
+					              onAction="#handleCopy"/>
+					    <MenuItem text="Paste"
+					              onAction="#handlePaste"/>
+					    <MenuItem text="Delete" 
+					              onAction="#handleDelete"/>
+					    <SeparatorMenuItem/>
+					
+					    <MenuItem text="Find" 
+					              onAction="#handleFind"/>
+					    <MenuItem text="Preferences"
+					              onAction="#handlePreferences"/>
+					 </items>
+                </Menu>
 	
 	            <!-- VIEW MENU -->
 	            <Menu text="View">

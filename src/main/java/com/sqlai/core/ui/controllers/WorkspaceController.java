@@ -62,6 +62,11 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Spinner;
+
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
@@ -69,9 +74,11 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.geometry.Insets;
 
 public class WorkspaceController {
 
@@ -268,7 +275,152 @@ public class WorkspaceController {
 	private void handleExit() {
 	    Platform.exit();
 	}
+	
+	
+	@FXML
+	private void handleUndo() {
+	    executeEditorCommand("undo");
+	}
 
+	
+	@FXML
+	private void handleRedo() {
+	    executeEditorCommand("redo");
+	}
+
+	
+	@FXML
+	private void handleCut() {
+	    executeEditorCommand("editor.action.clipboardCutAction");
+	}
+
+	
+	@FXML
+	private void handleCopy() {
+	    executeEditorCommand("editor.action.clipboardCopyAction");
+	}
+
+	
+	@FXML
+	private void handlePaste() {
+	    executeEditorCommand("editor.action.clipboardPasteAction");
+	}
+
+	
+	private void executeEditorCommand(String command) {
+	    Tab selectedTab = scriptTabPane.getSelectionModel().getSelectedItem();
+
+	    if (selectedTab == null
+	            || !(selectedTab.getContent() instanceof MonacoFX monacoFX)) {
+	        return;
+	    }
+
+	    String script = "if (typeof editorView !== 'undefined' && editorView !== null) {"
+	            + "editorView.trigger('keyboard', '" + command + "', null);"
+	            + "}";
+
+	    monacoFX.getWebEngine().executeScript(script);
+	}
+	
+	@FXML
+	private void handleDelete() {
+
+	    Tab selectedTab = scriptTabPane.getSelectionModel()
+	            .getSelectedItem();
+
+	    if (selectedTab == null
+	            || !(selectedTab.getContent() instanceof MonacoFX monacoFX)) {
+	        return;
+	    }
+
+	    String script =
+	            "if (typeof editorView !== 'undefined' && editorView !== null) {"
+	            + "var selection = editorView.getSelection();"
+	            + "if (selection && !selection.isEmpty()) {"
+	            + "editorView.executeEdits('sqlai-delete', [{"
+	            + "range: selection,"
+	            + "text: ''"
+	            + "}]);"
+	            + "}"
+	            + "}";
+
+	    monacoFX.getWebEngine().executeScript(script);
+	}
+	
+	
+	@FXML
+	private void handleFind() {
+
+	    Tab selectedTab = scriptTabPane.getSelectionModel()
+	            .getSelectedItem();
+
+	    if (selectedTab == null
+	            || !(selectedTab.getContent() instanceof MonacoFX monacoFX)) {
+	        return;
+	    }
+
+	    String script =
+	            "if (typeof editorView !== 'undefined' && editorView !== null) {"
+	            + "var findAction = editorView.getAction('actions.find');"
+	            + "if (findAction) {"
+	            + "findAction.run();"
+	            + "}"
+	            + "}";
+
+	    monacoFX.getWebEngine().executeScript(script);
+	}
+	
+	@FXML
+	private void handlePreferences() {
+
+	    Dialog<ButtonType> dialog = new Dialog<>();
+
+	    dialog.setTitle("Preferences");
+	    dialog.setHeaderText("SQL AI Editor Preferences");
+
+	    dialog.getDialogPane().getButtonTypes().addAll(
+	            ButtonType.OK,
+	            ButtonType.CANCEL
+	    );
+
+	  
+	    GridPane grid = new GridPane();
+
+	    grid.setHgap(15);
+	    grid.setVgap(15);
+	    grid.setPadding(new Insets(20));
+
+	   
+	    Label themeLabel = new Label("Editor Theme:");
+
+	    ComboBox<String> themeComboBox = new ComboBox<>();
+
+	    themeComboBox.getItems().addAll(
+	            "Dark",
+	            "Light"
+	    );
+
+	    themeComboBox.setValue("Dark");
+
+	 
+	    Label fontLabel = new Label("Font Size:");
+
+	    Spinner<Integer> fontSizeSpinner =
+	            new Spinner<>(8, 30, 14);
+
+	    
+	    grid.add(themeLabel, 0, 0);
+	    grid.add(themeComboBox, 1, 0);
+
+	    grid.add(fontLabel, 0, 1);
+	    grid.add(fontSizeSpinner, 1, 1);
+
+	    dialog.getDialogPane().setContent(grid);
+
+	    dialog.showAndWait();
+	}
+	
+	
 	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
 	private TerminalManagerPane terminalManagerPane;
 
