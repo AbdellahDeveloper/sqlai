@@ -62,6 +62,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.SplitPane;
@@ -814,6 +815,31 @@ public class WorkspaceController {
 	    });
 	}
 	
+	@FXML
+	private void handleAbout() {
+
+	    Alert aboutDialog = new Alert(Alert.AlertType.INFORMATION);
+
+	    aboutDialog.setTitle("About SQL AI");
+	    aboutDialog.setHeaderText("SQL AI - Database Management IDE");
+
+	    aboutDialog.setContentText(
+	            "SQL AI\n\n"
+	            + "Version: 1.0.0\n\n"
+	            + "SQL AI is an intelligent SQL development environment "
+	            + "designed to simplify database management and SQL execution.\n\n"
+	            + "Features:\n"
+	            + "- SQL Script Editor\n"
+	            + "- Database Connection Management\n"
+	            + "- SQL Query Execution\n"
+	            + "- AI SQL Assistant\n"
+	            + "- Query Results Visualization\n"
+	            + "- Database Navigation\n\n"
+	            + "Developed with Java, JavaFX and Monaco Editor."
+	    );
+
+	    aboutDialog.showAndWait();
+	}
 	
 	public void initProject(String projectName) {
 		if (projectName == null || projectName.isBlank()) {

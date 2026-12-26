@@ -154,11 +154,11 @@
 	
 	            <!-- HELP MENU -->
 	            <Menu text="Help">
-	                <items>
-	                    <MenuItem fx:id="aboutMenuItem"
-	                              text="About"/>
-	                </items>
-	            </Menu>
+				    <items>
+				        <MenuItem text="About"
+				                  onAction="#handleAbout"/>
+				    </items>
+            </Menu>
 	
 	        </menus>
 	    </MenuBar>
