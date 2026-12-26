@@ -62,34 +62,55 @@
 	
 	            <!-- VIEW MENU -->
 	            <Menu text="View">
-	                <items>
-	                    <MenuItem fx:id="homeMenuItem"
-	                              text="Home UI"/>
-	                    <Menu text="Panels">
-	                        <items>
-	                            <CheckMenuItem fx:id="navigatorTabMenuItem"
-	                                           selected="true"
-	                                           text="Navigator"/>
-	                            <CheckMenuItem fx:id="tableViewTabMenuItem"
-	                                           selected="true"
-	                                           text="Table View"/>
-	                            <CheckMenuItem fx:id="sqlEditorTabMenuItem"
-	                                           selected="true"
-	                                           text="SQL Editor"/>
-	                            <CheckMenuItem fx:id="aiAssistantTabMenuItem"
-	                                           selected="true"
-	                                           text="AI Assistant"/>
-	                            <CheckMenuItem fx:id="terminalTabMenuItem"
-	                                           selected="true"
-	                                           text="Terminal"/>
-	                            <CheckMenuItem fx:id="logTabMenuItem"
-	                                           selected="true"
-	                                           text="Log"/>
-	                        </items>
-	                    </Menu>
-	                </items>
-	            </Menu>
-	
+                     <items>
+
+				        <!-- Return to Home -->
+				        <MenuItem fx:id="homeMenuItem"
+                                  text="Home UI Option"
+                                  onAction="#handleHome"/>
+				
+				        <SeparatorMenuItem/>
+				
+				        <!-- Panels submenu -->
+				        <Menu text="Panels">
+				            <items>
+				
+				                <CheckMenuItem
+				                    fx:id="navigatorTabMenuItem"
+				                    selected="true"
+				                    text="Navigator"/>
+				
+				                <CheckMenuItem
+				                    fx:id="tableViewTabMenuItem"
+				                    selected="true"
+				                    text="Table View"/>
+				
+				                <CheckMenuItem
+				                    fx:id="sqlEditorTabMenuItem"
+				                    selected="true"
+				                    text="SQL Editor"/>
+				
+				                <CheckMenuItem
+				                    fx:id="aiAssistantTabMenuItem"
+				                    selected="true"
+				                    text="AI Assistant"/>
+				
+				                <CheckMenuItem
+				                    fx:id="terminalTabMenuItem"
+				                    selected="true"
+				                    text="Terminal"/>
+				
+				                <CheckMenuItem
+				                    fx:id="logTabMenuItem"
+				                    selected="true"
+				                    text="Log"/>
+				
+				            </items>
+				        </Menu>
+				
+				    </items>
+				</Menu>
+			
 	            <!-- QUERY MENU -->
 	            <Menu text="Query">
 	                <items>

@@ -51,8 +51,11 @@ import javafx.collections.ListChangeListener;
 import javafx.event.Event;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Orientation;
+import javafx.stage.Stage;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
@@ -141,6 +144,104 @@ public class WorkspaceController {
 
 	@FXML
 	private HBox editorActions;
+
+	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
+	private TerminalManagerPane terminalManagerPane;
+
+	private static final String RESULT_TAB_KEY = "__query_result__";
+
+	private final SplitPane sqlEditorSplitPane = new SplitPane();
+	private final TabPane scriptTabPane = new TabPane();
+	private final TabPane resultTabPane = new TabPane();
+	private final TabPane tableTabPane = new TabPane();
+	private final List<SqlCompletionProvider> completionProviders = new ArrayList<>();
+	private Map<String, List<String>> cachedSchema;
+	private Map<String, List<String>> cachedDatabases;
+	private final ScheduledExecutorService autoSaveExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+		Thread t = new Thread(r, "sql-auto-saver");
+		t.setDaemon(true);
+		return t;
+	});
+	private final Map<Path, ScheduledFuture<?>> pendingSaves = new ConcurrentHashMap<>();
+	private final Set<Scene> registeredShortcutScenes = Collections.newSetFromMap(new WeakHashMap<>());
+	private Project project;
+
+	private Tab draggedTab;
+	private TabPane draggedFromPane;
+	private final Map<Tab, TabPlacement> tabPlacements = new HashMap<>();
+
+	private static final class TabPlacement {
+		private final TabPane pane;
+		private final int index;
+
+		private TabPlacement(TabPane pane, int index) {
+			this.pane = pane;
+			this.index = index;
+		}
+	}
+
+	@FXML
+	private void initialize() {
+		Button runButton = new Button();
+		runButton.setStyle("-fx-background-color: transparent;");
+		runButton.setOnMouseEntered(
+				e -> runButton.setStyle("-fx-background-color: rgba(0,0,0,0.1); -fx-background-radius: 4;"));
+		runButton.setOnMouseExited(e -> runButton.setStyle("-fx-background-color: transparent;"));
+		runButton.setGraphic(new FontIcon(FontAwesomeSolid.PLAY));
+		runButton.setTooltip(new Tooltip("Run"));
+
+		scriptTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
+		resultTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
+		resultTabPane.getTabs().addListener((ListChangeListener<Tab>) change -> {
+			if (resultTabPane.getTabs().isEmpty()) {
+				sqlEditorSplitPane.getItems().remove(resultTabPane);
+			}
+		});
+		sqlEditorSplitPane.setOrientation(Orientation.VERTICAL);
+		sqlEditorSplitPane.getItems().add(scriptTabPane);
+		sqlEditorTab.setContent(sqlEditorSplitPane);
+		tableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
+		tableViewTab.setContent(tableTabPane);
+		runButton.setOnAction(e -> {
+			Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
+			if (selected != null && selected.getContent() instanceof MonacoFX fx) {
+				runScript(fx.getEditor().getDocument().getText());
+			}
+		});
+
+		if (sidebarViewController != null) {
+			sidebarViewController.setOnFileOpen(this::openScriptFile);
+			sidebarViewController.setOnTableSelected(this::openTableTab);
+		}
+
+		editorPane.sceneProperty().addListener((obs, oldScene, newScene) -> {
+			if (newScene != null) {
+				setupKeyShortcuts(newScene);
+			}
+		});
+		if (editorPane.getScene() != null) {
+			setupKeyShortcuts(editorPane.getScene());
+		}
+
+		registerTabVisibility(navigatorPane, navigatorTab, navigatorTabMenuItem);
+		registerTabVisibility(editorPane, tableViewTab, tableViewTabMenuItem);
+		registerTabVisibility(editorPane, sqlEditorTab, sqlEditorTabMenuItem);
+		registerTabVisibility(aiAssistantPane, aiAssistantTab, aiAssistantTabMenuItem);
+		registerTabVisibility(bottomPane, terminalTab, terminalTabMenuItem);
+		registerTabVisibility(bottomPane, logTab, logTabMenuItem);
+
+		for (TabPane pane : getDockPanes()) {
+			pane.getTabs().addListener((ListChangeListener<Tab>) change -> Platform.runLater(this::syncWorkspaceState));
+			pane.skinProperty().addListener((obs, oldSkin, newSkin) -> Platform.runLater(this::refreshDragBindings));
+			pane.setOnDragOver(this::handleDragOver);
+			pane.setOnDragDropped(this::handleDragDropped);
+		}
+
+		syncWorkspaceState();
+		Platform.runLater(this::refreshDragBindings);
+
+		setupTerminal();
+	}
 	
 	@FXML
 	private void handleOpenSqlScript() {
@@ -420,103 +521,26 @@ public class WorkspaceController {
 	    dialog.showAndWait();
 	}
 	
-	
-	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
-	private TerminalManagerPane terminalManagerPane;
-
-	private static final String RESULT_TAB_KEY = "__query_result__";
-
-	private final SplitPane sqlEditorSplitPane = new SplitPane();
-	private final TabPane scriptTabPane = new TabPane();
-	private final TabPane resultTabPane = new TabPane();
-	private final TabPane tableTabPane = new TabPane();
-	private final List<SqlCompletionProvider> completionProviders = new ArrayList<>();
-	private Map<String, List<String>> cachedSchema;
-	private Map<String, List<String>> cachedDatabases;
-	private final ScheduledExecutorService autoSaveExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-		Thread t = new Thread(r, "sql-auto-saver");
-		t.setDaemon(true);
-		return t;
-	});
-	private final Map<Path, ScheduledFuture<?>> pendingSaves = new ConcurrentHashMap<>();
-	private final Set<Scene> registeredShortcutScenes = Collections.newSetFromMap(new WeakHashMap<>());
-	private Project project;
-
-	private Tab draggedTab;
-	private TabPane draggedFromPane;
-	private final Map<Tab, TabPlacement> tabPlacements = new HashMap<>();
-
-	private static final class TabPlacement {
-		private final TabPane pane;
-		private final int index;
-
-		private TabPlacement(TabPane pane, int index) {
-			this.pane = pane;
-			this.index = index;
-		}
-	}
-
 	@FXML
-	private void initialize() {
-		Button runButton = new Button();
-		runButton.setStyle("-fx-background-color: transparent;");
-		runButton.setOnMouseEntered(
-				e -> runButton.setStyle("-fx-background-color: rgba(0,0,0,0.1); -fx-background-radius: 4;"));
-		runButton.setOnMouseExited(e -> runButton.setStyle("-fx-background-color: transparent;"));
-		runButton.setGraphic(new FontIcon(FontAwesomeSolid.PLAY));
-		runButton.setTooltip(new Tooltip("Run"));
+	private void handleHome() throws IOException {
+	    // Charger la véritable page d'accueil
+	    FXMLLoader loader = new FXMLLoader(
+	        getClass().getResource("/fxml/connection-view.fxml")
+	    );
+	    Parent homeRoot = loader.load();
 
-		scriptTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
-		resultTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
-		resultTabPane.getTabs().addListener((ListChangeListener<Tab>) change -> {
-			if (resultTabPane.getTabs().isEmpty()) {
-				sqlEditorSplitPane.getItems().remove(resultTabPane);
-			}
-		});
-		sqlEditorSplitPane.setOrientation(Orientation.VERTICAL);
-		sqlEditorSplitPane.getItems().add(scriptTabPane);
-		sqlEditorTab.setContent(sqlEditorSplitPane);
-		tableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
-		tableViewTab.setContent(tableTabPane);
-		runButton.setOnAction(e -> {
-			Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
-			if (selected != null && selected.getContent() instanceof MonacoFX fx) {
-				runScript(fx.getEditor().getDocument().getText());
-			}
-		});
+	    // Récupérer la fenêtre actuelle
+	    Stage stage = (Stage) editorPane.getScene().getWindow();
 
-		if (sidebarViewController != null) {
-			sidebarViewController.setOnFileOpen(this::openScriptFile);
-			sidebarViewController.setOnTableSelected(this::openTableTab);
-		}
+	    // Afficher la page d'accueil dans cette même fenêtre
+	    stage.setScene(new Scene(
+	        homeRoot,
+	        stage.getWidth(),
+	        stage.getHeight()
+	    ));
 
-		editorPane.sceneProperty().addListener((obs, oldScene, newScene) -> {
-			if (newScene != null) {
-				setupKeyShortcuts(newScene);
-			}
-		});
-		if (editorPane.getScene() != null) {
-			setupKeyShortcuts(editorPane.getScene());
-		}
-
-		registerTabVisibility(navigatorPane, navigatorTab, navigatorTabMenuItem);
-		registerTabVisibility(editorPane, tableViewTab, tableViewTabMenuItem);
-		registerTabVisibility(editorPane, sqlEditorTab, sqlEditorTabMenuItem);
-		registerTabVisibility(aiAssistantPane, aiAssistantTab, aiAssistantTabMenuItem);
-		registerTabVisibility(bottomPane, terminalTab, terminalTabMenuItem);
-		registerTabVisibility(bottomPane, logTab, logTabMenuItem);
-
-		for (TabPane pane : getDockPanes()) {
-			pane.getTabs().addListener((ListChangeListener<Tab>) change -> Platform.runLater(this::syncWorkspaceState));
-			pane.skinProperty().addListener((obs, oldSkin, newSkin) -> Platform.runLater(this::refreshDragBindings));
-			pane.setOnDragOver(this::handleDragOver);
-			pane.setOnDragDropped(this::handleDragDropped);
-		}
-
-		syncWorkspaceState();
-		Platform.runLater(this::refreshDragBindings);
-
-		setupTerminal();
+	    stage.setTitle("SQL AI");
+	    stage.setMaximized(true);
 	}
 
 	public void initProject(String projectName) {
