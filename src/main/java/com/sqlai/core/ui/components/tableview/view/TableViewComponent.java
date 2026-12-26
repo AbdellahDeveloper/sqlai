@@ -105,6 +105,30 @@ public class TableViewComponent extends BorderPane {
         wireCallbacks();
         loadData();
     }
+    
+    public void exportAsCsv() {
+        handleExport(ExportFormat.CSV);
+    }
+    
+    public void setRowLimit(int limit) {
+
+        if (limit <= 0) {
+            return;
+        }
+
+        if (readOnlyResult) {
+            return;
+        }
+
+        pageSize = limit;
+        currentPage = 0;
+
+        if (limitField != null) {
+            limitField.setText(String.valueOf(limit));
+        }
+
+        loadData();
+    }
 
     public TableViewComponent(String title, QueryResult result) {
         this.tableName = title != null && !title.isBlank() ? title : "Result";

@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,6 +34,7 @@ import com.sqlai.core.db.DatabaseRegistry;
 import com.sqlai.core.db.MetadataRepository;
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.db.model.Table;
+import com.sqlai.core.db.TransactionManager;
 import com.sqlai.core.project.model.Project;
 import com.sqlai.core.project.service.DefaultProjectService;
 import com.sqlai.core.ui.components.editor.SqlCompletionProvider;
@@ -69,6 +71,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Spinner;
+import javafx.scene.control.TextInputDialog;
 
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
@@ -114,6 +117,9 @@ public class WorkspaceController {
 
 	@FXML
 	private CheckMenuItem logTabMenuItem;
+	
+	@FXML
+	private CheckMenuItem autoCommitMenuItem;
 
 	@FXML
 	private Tab navigatorTab;
@@ -144,12 +150,14 @@ public class WorkspaceController {
 
 	@FXML
 	private HBox editorActions;
+	
+	private final TransactionManager transactionManager = new TransactionManager();
 
 	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
 	private TerminalManagerPane terminalManagerPane;
 
 	private static final String RESULT_TAB_KEY = "__query_result__";
-
+	
 	private final SplitPane sqlEditorSplitPane = new SplitPane();
 	private final TabPane scriptTabPane = new TabPane();
 	private final TabPane resultTabPane = new TabPane();
@@ -542,7 +550,150 @@ public class WorkspaceController {
 	    stage.setTitle("SQL AI");
 	    stage.setMaximized(true);
 	}
+	
+	@FXML
+	private void handleExportCsv() {
 
+	    Tab selectedTab = resultTabPane.getSelectionModel()
+	            .getSelectedItem();
+
+	    if (selectedTab == null
+	            || !(selectedTab.getContent() instanceof TableViewComponent tableView)) {
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.WARNING,
+	                "No query result available to export",
+	                null
+	        );
+
+	        return;
+	    }
+
+	    tableView.exportAsCsv();
+	}
+	
+	@FXML
+	private void handleLimitRows() {
+
+	    TextInputDialog dialog = new TextInputDialog("200");
+
+	    dialog.setTitle("Limit Rows");
+	    dialog.setHeaderText("Configure the maximum number of rows");
+	    dialog.setContentText("Number of rows:");
+
+	    Optional<String> result = dialog.showAndWait();
+
+	    if (result.isEmpty()) {
+	        return;
+	    }
+
+	    try {
+
+	        int limit = Integer.parseInt(result.get().trim());
+
+	        if (limit <= 0) {
+	            throw new NumberFormatException();
+	        }
+
+	        Tab selectedTab = tableTabPane.getSelectionModel()
+	                .getSelectedItem();
+
+	        if (selectedTab != null
+	                && selectedTab.getContent() instanceof TableViewComponent tableView) {
+
+	            tableView.setRowLimit(limit);
+
+	        } else {
+
+	            AlertNotificationService.getInstance().show(
+	                    NotificationType.WARNING,
+	                    "Open a database table first",
+	                    null
+	            );
+	        }
+
+	    } catch (NumberFormatException ex) {
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.WARNING,
+	                "Please enter a valid positive number",
+	                null
+	        );
+	    }
+	}
+    
+	@FXML
+	private void handleAutoCommit() {
+
+	    boolean enabled = autoCommitMenuItem.isSelected();
+
+	    try {
+	        transactionManager.setAutoCommit(enabled);
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.SUCCESS,
+	                enabled
+	                    ? "Auto-Commit enabled"
+	                    : "Auto-Commit disabled"
+	        );
+
+	    } catch (SQLException ex) {
+
+	        autoCommitMenuItem.setSelected(
+	                transactionManager.isAutoCommit()
+	        );
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.ERROR,
+	                "Unable to change Auto-Commit",
+	                ex
+	        );
+	    }
+	}
+	
+	@FXML
+	private void handleCommit() {
+
+	    try {
+	        transactionManager.commit();
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.SUCCESS,
+	                "Transaction committed successfully"
+	        );
+
+	    } catch (SQLException ex) {
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.ERROR,
+	                "Commit failed",
+	                ex
+	        );
+	    }
+	}
+	
+	@FXML
+	private void handleRollback() {
+
+	    try {
+	        transactionManager.rollback();
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.SUCCESS,
+	                "Transaction rolled back successfully"
+	        );
+
+	    } catch (SQLException ex) {
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.ERROR,
+	                "Rollback failed",
+	                ex
+	        );
+	    }
+	}
+	
+	
 	public void initProject(String projectName) {
 		if (projectName == null || projectName.isBlank()) {
 			return;
@@ -569,6 +720,7 @@ public class WorkspaceController {
 	}
 
 	public void setProject(Project project) {
+	    transactionManager.close();
 		this.project = project;
 		refreshCompletionMetadata();
 	}
@@ -581,53 +733,88 @@ public class WorkspaceController {
 		runScript(statement, precedingUseDb, true);
 	}
 
-	private void runScript(String script, String precedingUseDb, boolean useDefaultDb) {
-		if (project == null || script == null || script.isBlank()) {
-			return;
-		}
+	private void runScript(String script, String precedingUseDb,
+	        boolean useDefaultDb) {
 
-		var provider = DatabaseRegistry.getByDisplayName(project.getDbType()).orElse(null);
-		if (provider == null) {
-			return;
-		}
+	    if (project == null || script == null || script.isBlank()) {
+	        return;
+	    }
 
-		ConnectionConfig config = buildConfig();
-		String dbToUse = (precedingUseDb != null && !precedingUseDb.isBlank())
-				? precedingUseDb
-				: project.getDatabaseName();
+	    var provider = DatabaseRegistry.getByDisplayName(
+	            project.getDbType()).orElse(null);
 
-		Thread thread = new Thread(() -> {
-			try (Connection connection = provider.createScriptConnection(config);
-					Statement jdbcStatement = connection.createStatement()) {
-				if (useDefaultDb && dbToUse != null && !dbToUse.isBlank()) {
-					jdbcStatement.execute("USE " + dbToUse + ";");
-				}
-				long startTime = System.currentTimeMillis();
-				long queryStart = System.currentTimeMillis();
-				boolean hasResultSet = jdbcStatement.execute(script);
-				long queryTime = System.currentTimeMillis() - queryStart;
-				QueryResult lastResult = null;
-				while (hasResultSet || jdbcStatement.getUpdateCount() != -1) {
-					if (hasResultSet) {
-						try (ResultSet rs = jdbcStatement.getResultSet()) {
-							lastResult = TableDataService.readResultSet(rs, Set.of(), queryTime, startTime);
-						}
-					}
-					hasResultSet = jdbcStatement.getMoreResults();
-				}
-				QueryResult resultToShow = lastResult;
-				Platform.runLater(() -> {
-					refreshCompletionMetadata();
-					if (resultToShow != null) {
-						openResultTab(resultToShow);
-					}
-				});
-			} catch (SQLException ex) {
-				AlertNotificationService.getInstance().show(NotificationType.ERROR, ex.getMessage(), ex);
-			}
-		}, "sql-run-thread");
-		thread.setDaemon(true);
-		thread.start();
+	    if (provider == null) {
+	        return;
+	    }
+
+	    ConnectionConfig config = buildConfig();
+
+	    String dbToUse = (precedingUseDb != null && !precedingUseDb.isBlank())
+	            ? precedingUseDb
+	            : project.getDatabaseName();
+
+	    Thread thread = new Thread(() -> {
+
+	        try {
+	            synchronized (transactionManager) {
+
+	                Connection connection =
+	                        transactionManager.getConnection(provider, config);
+
+	                try (Statement jdbcStatement = connection.createStatement()) {
+
+	                    if (useDefaultDb && dbToUse != null
+	                            && !dbToUse.isBlank()) {
+	                        jdbcStatement.execute("USE " + dbToUse + ";");
+	                    }
+
+	                    long startTime = System.currentTimeMillis();
+	                    long queryStart = System.currentTimeMillis();
+
+	                    boolean hasResultSet = jdbcStatement.execute(script);
+
+	                    long queryTime = System.currentTimeMillis() - queryStart;
+
+	                    QueryResult lastResult = null;
+
+	                    while (hasResultSet
+	                            || jdbcStatement.getUpdateCount() != -1) {
+
+	                        if (hasResultSet) {
+	                            try (ResultSet rs = jdbcStatement.getResultSet()) {
+	                                lastResult = TableDataService.readResultSet(
+	                                        rs, Set.of(), queryTime, startTime);
+	                            }
+	                        }
+
+	                        hasResultSet = jdbcStatement.getMoreResults();
+	                    }
+
+	                    QueryResult resultToShow = lastResult;
+
+	                    Platform.runLater(() -> {
+	                        refreshCompletionMetadata();
+
+	                        if (resultToShow != null) {
+	                            openResultTab(resultToShow);
+	                        }
+	                    });
+	                }
+	            }
+
+	        } catch (SQLException ex) {
+
+	            AlertNotificationService.getInstance().show(
+	                    NotificationType.ERROR,
+	                    ex.getMessage(),
+	                    ex
+	            );
+	        }
+
+	    }, "sql-run-thread");
+
+	    thread.setDaemon(true);
+	    thread.start();
 	}
 
 	private ConnectionConfig buildConfig() {

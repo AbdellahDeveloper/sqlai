@@ -112,26 +112,35 @@
 				</Menu>
 			
 	            <!-- QUERY MENU -->
-	            <Menu text="Query">
-	                <items>
-	                    <MenuItem fx:id="limitRowsMenuItem"
-	                              text="Limit Rows"/>
-	                    <MenuItem fx:id="reconnectMenuItem"
-	                              text="Reconnect to the server"/>
-	                    <SeparatorMenuItem/>
-	                    <CheckMenuItem fx:id="autoCommitMenuItem"
-	                                   text="Auto-Commit Transaction"
-	                                   selected="true"/>
-	                    <MenuItem fx:id="commitMenuItem"
-	                              text="Commit Transaction"/>
-	                    <MenuItem fx:id="rollbackMenuItem"
-	                              text="Rollback Transaction"/>
-	                    <SeparatorMenuItem/>
-	                    <MenuItem fx:id="exportCsvMenuItem"
-	                              text="Export Result as CSV"/>
-	                </items>
-	            </Menu>
-	
+	           <Menu text="Query">
+				    <items>
+				
+				        <MenuItem text="Limit Rows"
+				                     onAction="#handleLimitRows"/>
+				
+				        <MenuItem text="Reconnect to the server"
+				                     onAction="#handleReconnect"/>
+				
+				        <SeparatorMenuItem/>
+				
+				        <CheckMenuItem fx:id="autoCommitMenuItem"
+				                       text="Auto-Commit Transaction"
+				                       selected="true"
+				                       onAction="#handleAutoCommit"/>
+				
+				        <MenuItem text="Commit Transaction"
+				                     onAction="#handleCommit"/>
+				   
+				        <MenuItem text="Rollback Transaction"
+				                     onAction="#handleRollback"/>
+				  
+				        <SeparatorMenuItem/>
+				
+				        <MenuItem text="Export Result as CSV"
+				                     onAction="#handleExportCsv"/>
+				  
+				    </items>
+				</Menu>
 	            <!-- DATABASE MENU -->
 	            <Menu text="Database">
 	                <items>
