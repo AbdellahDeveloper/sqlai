@@ -1,6 +1,7 @@
 package com.sqlai.core.ui.controllers;
 
 import java.io.File;
+import javafx.stage.FileChooser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -133,6 +134,140 @@ public class WorkspaceController {
 
 	@FXML
 	private HBox editorActions;
+	
+	@FXML
+	private void handleOpenSqlScript() {
+
+	    FileChooser fileChooser = new FileChooser();
+
+	    fileChooser.setTitle("Open SQL Script");
+
+	    fileChooser.getExtensionFilters().add(
+	        new FileChooser.ExtensionFilter(
+	            "SQL Files",
+	            "*.sql"
+	        )
+	    );
+	   
+	    File selectedFile = fileChooser.showOpenDialog(
+	        editorPane.getScene().getWindow()
+	    );
+
+	    if (selectedFile != null) {
+	        openScriptFile(selectedFile);
+	    }
+	}
+	
+	@FXML
+	private void handleSaveSqlScript() {
+
+	    Tab selectedTab = scriptTabPane.getSelectionModel()
+	            .getSelectedItem();
+
+	    if (selectedTab == null) {
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.WARNING,
+	                "No SQL script selected",
+	                null
+	        );
+	        return;
+	    }
+
+	    if (!(selectedTab.getContent() instanceof MonacoFX monaco)) {
+	        return;
+	    }
+
+	    Path path = (Path) selectedTab.getUserData();
+
+	    if (path == null) {
+	        handleSaveAsSqlScript();
+	        return;
+	    }
+
+	    String content = monaco.getEditor()
+	            .getDocument()
+	            .getText();
+
+	    saveImmediately(path, content);
+	}
+	
+	@FXML
+	private void handleSaveAsSqlScript() {
+
+	    Tab selectedTab = scriptTabPane.getSelectionModel()
+	            .getSelectedItem();
+
+	    if (selectedTab == null) {
+	        return;
+	    }
+
+	    if (!(selectedTab.getContent() instanceof MonacoFX monaco)) {
+	        return;
+	    }
+
+	    FileChooser fileChooser = new FileChooser();
+
+	    fileChooser.setTitle("Save SQL Script As");
+
+	    fileChooser.getExtensionFilters().add(
+	        new FileChooser.ExtensionFilter(
+	            "SQL Files",
+	            "*.sql"
+	        )
+	    );
+
+	    fileChooser.setInitialFileName(selectedTab.getText());
+
+	    File selectedFile = fileChooser.showSaveDialog(
+	            editorPane.getScene().getWindow()
+	    );
+
+	    if (selectedFile == null) {
+	        return;
+	    }
+
+	    if (!selectedFile.getName().toLowerCase().endsWith(".sql")) {
+	        selectedFile = new File(selectedFile.getAbsolutePath() + ".sql");
+	    }
+
+	    Path newPath = selectedFile.toPath()
+	            .toAbsolutePath()
+	            .normalize();
+
+	    String content = monaco.getEditor()
+	            .getDocument()
+	            .getText();
+
+	    try {
+	        Files.writeString(
+	                newPath,
+	                content,
+	                StandardCharsets.UTF_8
+	        );
+
+	        selectedTab.setUserData(newPath);
+	        selectedTab.setText(newPath.getFileName().toString());
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.SUCCESS,
+	                "SQL script saved successfully",
+	                null
+	        );
+
+	    } catch (IOException ex) {
+
+	        AlertNotificationService.getInstance().show(
+	                NotificationType.ERROR,
+	                "Unable to save SQL script",
+	                ex
+	        );
+	    }
+	}
+	
+	@FXML
+	private void handleExit() {
+	    Platform.exit();
+	}
 
 	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
 	private TerminalManagerPane terminalManagerPane;
@@ -551,11 +686,25 @@ public class WorkspaceController {
 				if (!readyToSave.get() || newVal == null) {
 					return;
 				}
-				scheduleAutoSave(path, newVal);
+				 Path currentPath = (Path) tab.getUserData();
+
+			     if (currentPath != null) {
+			            scheduleAutoSave(currentPath, newVal);
+			        }
 			});
 			Platform.runLater(() -> readyToSave.set(true));
 
-			tab.setOnCloseRequest(e -> saveImmediately(path, monacoFX.getEditor().getDocument().getText()));
+			tab.setOnCloseRequest(e -> {
+
+			    Path currentPath = (Path) tab.getUserData();
+
+			    if (currentPath != null) {
+			        saveImmediately(
+			            currentPath,
+			            monacoFX.getEditor().getDocument().getText()
+			        );
+			    }
+			});
 			tab.setOnClosed(e -> completionProviders.remove(cp));
 
 			tab.setContent(monacoFX);

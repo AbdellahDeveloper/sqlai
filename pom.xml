@@ -121,6 +121,14 @@
     <build>
         <plugins>
             <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.6.4</version>
+            <configuration>
+                <mainClass>com.sqlai.SqlAiApplication</mainClass>
+            </configuration>
+        </plugin>
+            <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.6.4</version>
