@@ -25,10 +25,10 @@ import com.sqlai.core.db.provider.MySqlProvider;
 class MySqlProviderTest {
 
     private static final String HOST = "localhost";
-    private static final int PORT = 3306;
+    private static final int PORT = Integer.parseInt(System.getenv().getOrDefault("SQLAI_TEST_MYSQL_PORT", "3306"));
     private static final String DATABASE = "sqlai_db";
     private static final String USERNAME = "sqlai";
-    private static final String PASSWORD = "sqlai";
+    private static final String PASSWORD = System.getenv().getOrDefault("SQLAI_TEST_DB_PASSWORD", "sqlai");
 
     private MySqlProvider provider;
 
@@ -118,7 +118,7 @@ class MySqlProviderTest {
         Properties standardProperties = provider.buildConnectionProperties(config, false);
         Properties scriptProperties = provider.buildConnectionProperties(config, true);
 
-        assertEquals("jdbc:mysql://localhost:3306/sqlai_db", url);
+        assertEquals("jdbc:mysql://localhost:" + PORT + "/sqlai_db", url);
         assertNull(standardProperties.getProperty("allowMultiQueries"));
         assertEquals("true", scriptProperties.getProperty("allowMultiQueries"));
         assertEquals(USERNAME, scriptProperties.getProperty("user"));

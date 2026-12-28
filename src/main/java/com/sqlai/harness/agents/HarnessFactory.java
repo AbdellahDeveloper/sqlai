@@ -3,7 +3,6 @@ package com.sqlai.harness.agents;
 import java.util.Objects;
 
 import com.sqlai.harness.model.HarnessConfig;
-import com.sqlai.harness.model.HarnessType;
 import com.sqlai.harness.policy.ApprovalPolicy;
 import com.sqlai.harness.policy.SessionApprovalRegistry;
 import com.sqlai.harness.tools.ToolRegistry;
@@ -25,9 +24,6 @@ public class HarnessFactory {
     }
 
     public AgentHarness create(HarnessConfig harnessConfig) {
-        if (harnessConfig == null || harnessConfig.getType() == HarnessType.LANGCHAIN4J) {
-            return new LangChain4jAgentHarness(toolRegistry, approvalPolicy, sessionApprovalRegistry);
-        }
-        return new OpenCodeHarness();
+        return new LangChain4jAgentHarness(toolRegistry, approvalPolicy, sessionApprovalRegistry);
     }
 }

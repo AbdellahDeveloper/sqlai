@@ -6,5 +6,8 @@ public enum MessageType {
     ASSISTANT,
     TOOL_USE,
     TOOL_RESULT,
+    ASSISTANT_SEGMENT,
+    ERROR,
+    RUN_FINISHED,
     SUMMARY
 }

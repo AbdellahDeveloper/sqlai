@@ -10,6 +10,14 @@ public interface HarnessTool {
 
     boolean isWriteTool();
 
+    default boolean mayOverwriteFile() {
+        return false;
+    }
+
+    default String prepare(String argumentsJson, ToolExecutionContext context) throws Exception {
+        return argumentsJson;
+    }
+
     default String extractSqlPayload(String argumentsJson) {
         return null;
     }

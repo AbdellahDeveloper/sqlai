@@ -44,6 +44,7 @@ import com.sqlai.core.ui.components.terminal.TerminalManagerPane;
 import com.sqlai.core.ui.services.AlertNotificationService;
 import com.sqlai.core.ui.services.NotificationType;
 import com.sqlai.harness.tools.EditorBridge;
+import com.sqlai.harness.tools.ScriptReview;
 import com.sqlai.harness.ui.AgentViewController;
 
 import eu.mihosoft.monacofx.MonacoFX;
@@ -262,40 +263,61 @@ public class WorkspaceController {
 		}
 	}
 
+	private ScriptReview review;
+
 	private EditorBridge createEditorBridge() {
-		return new EditorBridge() {
-			@Override
-			public String getActiveFileName() {
-				Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
-				return selected != null ? selected.getText() : "";
+		if (project.getDirectoryPath() == null) {
+			review = null;
+			return null;
+		}
+		review = new ScriptReview(project.getDirectoryPath().toAbsolutePath().normalize(),
+				() -> Platform.runLater(this::refreshProposals));
+		return new WorkspaceEditorBridge(scriptTabPane, this::openResultTab, directory -> {
+			if (sidebarViewController != null) {
+				sidebarViewController.refreshScripts(directory.toFile());
 			}
+		}, review, path -> openScriptFile(path.toFile()), pendingSaves::containsKey);
+	}
 
-			@Override
-			public String getEditorText() {
-				Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
-				if (selected != null && selected.getContent() instanceof MonacoFX fx) {
-					return fx.getEditor().getDocument().getText();
-				}
-				return "";
+	private void refreshProposals() {
+		agentViewController.refreshProposals();
+		for (Tab tab : List.copyOf(scriptTabPane.getTabs())) {
+			if (!(tab.getUserData() instanceof Path path)) {
+				continue;
 			}
-
-			@Override
-			public String getSelectedText() {
-				return "";
-			}
-
-			@Override
-			public void insertSql(String sql) {
-				Platform.runLater(() -> {
-					Tab selected = scriptTabPane.getSelectionModel().getSelectedItem();
-					if (selected != null && selected.getContent() instanceof MonacoFX fx) {
-						String current = fx.getEditor().getDocument().getText();
-						String updated = current.isEmpty() ? sql : current + "\n" + sql;
-						fx.getEditor().getDocument().setText(updated);
+			var change = review.find(path);
+			if (tab.getContent() instanceof ScriptDiff diff) {
+				if (change == null) {
+					WorkspaceEditorBridge.closeTab(scriptTabPane, tab);
+					if (Files.exists(path)) {
+						openScriptFile(path.toFile());
 					}
-				});
+				} else if (diff.change() != change) {
+					diff.show(change);
+				}
+			} else if (change != null) {
+				showDiff(tab, change);
 			}
-		};
+		}
+	}
+
+	private void showDiff(Tab tab, ScriptReview.Change change) {
+		if (tab.getContent() instanceof ScriptDiff) {
+			return;
+		}
+		if (tab.getContent() instanceof MonacoFX fx) {
+			if (pendingSaves.containsKey(change.path()) ||
+					!WorkspaceEditorBridge.sameText(fx.getEditor().getDocument().getText(), change.original())) {
+				AlertNotificationService.getInstance().show(NotificationType.ERROR, "Save your current edits before comparing " + change.name());
+				return;
+			}
+			tab.setOnCloseRequest(null);
+			if (tab.getOnClosed() != null) {
+				tab.getOnClosed().handle(new Event(Tab.CLOSED_EVENT));
+				tab.setOnClosed(null);
+			}
+		}
+		tab.setContent(new ScriptDiff(change));
 	}
 
 	private void registerTabVisibility(TabPane pane, Tab tab, CheckMenuItem menuItem) {
@@ -336,7 +358,7 @@ public class WorkspaceController {
 			try (Connection connection = provider.createScriptConnection(config);
 					Statement jdbcStatement = connection.createStatement()) {
 				if (useDefaultDb && dbToUse != null && !dbToUse.isBlank()) {
-					jdbcStatement.execute("USE " + dbToUse + ";");
+					provider.selectDatabase(connection, dbToUse);
 				}
 				long startTime = System.currentTimeMillis();
 				long queryStart = System.currentTimeMillis();
@@ -514,7 +536,7 @@ public class WorkspaceController {
 	}
 
 	public void openScriptFile(File file) {
-		if (file == null || !file.isFile()) {
+		if (file == null) {
 			return;
 		}
 
@@ -524,8 +546,15 @@ public class WorkspaceController {
 		}
 
 		Path path = file.toPath().toAbsolutePath().normalize();
+		var change = review == null ? null : review.find(path);
+		if (change == null && !file.isFile()) {
+			return;
+		}
 		for (Tab existingTab : scriptTabPane.getTabs()) {
 			if (path.equals(existingTab.getUserData())) {
+				if (change != null) {
+					showDiff(existingTab, change);
+				}
 				scriptTabPane.getSelectionModel().select(existingTab);
 				TabPane containingPane = findContainingPane(sqlEditorTab);
 				if (containingPane != null) {
@@ -562,6 +591,10 @@ public class WorkspaceController {
 			containingPane.getSelectionModel().select(sqlEditorTab);
 		}
 
+		if (change != null) {
+			showDiff(tab, change);
+			return;
+		}
 		CompletableFuture.supplyAsync(() -> {
 			try {
 				if (Files.exists(path)) {
@@ -571,7 +604,7 @@ public class WorkspaceController {
 			}
 			return "";
 		}).thenAcceptAsync(content -> {
-			if (!scriptTabPane.getTabs().contains(tab)) {
+			if (!scriptTabPane.getTabs().contains(tab) || tab.getContent() != placeholder) {
 				return;
 			}
 

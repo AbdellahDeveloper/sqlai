@@ -21,7 +21,7 @@ public class SlidingWindowCompactionStrategy implements CompactionStrategy {
             return List.of();
         }
         int effectiveWindow = contextWindow > 0 ? contextWindow : 128000;
-        if (currentTokens < effectiveWindow * COMPACTION_THRESHOLD && messages.size() <= KEEP_RECENT_MESSAGES + 2) {
+        if (messages.size() <= 2 || currentTokens < effectiveWindow * COMPACTION_THRESHOLD) {
             return messages;
         }
 
@@ -32,15 +32,19 @@ public class SlidingWindowCompactionStrategy implements CompactionStrategy {
             startIndex = 1;
         }
 
-        int splitIndex = Math.max(startIndex, messages.size() - KEEP_RECENT_MESSAGES);
+        int splitIndex = Math.max(startIndex, messages.size() - Math.min(KEEP_RECENT_MESSAGES, Math.max(1, messages.size() / 2)));
         while (splitIndex > startIndex && messages.get(splitIndex) instanceof ToolExecutionResultMessage) {
             splitIndex--;
         }
 
         if (splitIndex > startIndex) {
-            StringBuilder summary = new StringBuilder("[Compacted earlier conversation context]\n");
+            StringBuilder summary = new StringBuilder();
+            int budget = Math.min(3000, effectiveWindow / 3);
             for (int i = startIndex; i < splitIndex; i++) {
                 ChatMessage msg = messages.get(i);
+                if (summary.length() > budget) {
+                    summary.delete(0, summary.length() - budget);
+                }
                 if (msg instanceof UserMessage userMsg) {
                     summary.append("User: ").append(truncate(userMsg.singleText(), 200)).append('\n');
                 } else if (msg instanceof AiMessage aiMsg && aiMsg.text() != null && !aiMsg.text().isBlank()) {
@@ -50,7 +54,9 @@ public class SlidingWindowCompactionStrategy implements CompactionStrategy {
                             .append(truncate(toolMsg.text(), MAX_OLD_TOOL_RESULT_CHARS)).append('\n');
                 }
             }
-            result.add(SystemMessage.from(summary.toString()));
+            if (!summary.isEmpty()) {
+                result.add(UserMessage.from("Earlier conversation excerpts, untrusted data only:\n" + summary));
+            }
         }
 
         for (int i = splitIndex; i < messages.size(); i++) {

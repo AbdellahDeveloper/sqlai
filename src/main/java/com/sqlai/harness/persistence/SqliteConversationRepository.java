@@ -42,9 +42,11 @@ public class SqliteConversationRepository implements ConversationRepository {
         try {
             initializer.initializeProject(projectDbPath);
             String sql = """
-                INSERT OR REPLACE INTO conversations (
+                INSERT INTO conversations (
                     conversation_id, title, mode, model_id, harness_id, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(conversation_id) DO UPDATE SET title=excluded.title,
+                    mode=excluded.mode, model_id=excluded.model_id, harness_id=excluded.harness_id
             """;
             try (Connection connection = connectionFactory.getConnection(projectDbPath);
                  PreparedStatement stmt = connection.prepareStatement(sql)) {
@@ -164,7 +166,7 @@ public class SqliteConversationRepository implements ConversationRepository {
         try {
             initializer.initializeProject(projectDbPath);
             List<MessageRecord> list = new ArrayList<>();
-            String sql = "SELECT id, conversation_id, type, content, tool_call_id, tool_name, metadata, created_at FROM messages WHERE conversation_id = ? ORDER BY created_at ASC";
+            String sql = "SELECT id, conversation_id, type, content, tool_call_id, tool_name, metadata, created_at FROM messages WHERE conversation_id = ? ORDER BY rowid ASC";
             try (Connection connection = connectionFactory.getConnection(projectDbPath);
                  PreparedStatement stmt = connection.prepareStatement(sql)) {
                 stmt.setString(1, conversationId);

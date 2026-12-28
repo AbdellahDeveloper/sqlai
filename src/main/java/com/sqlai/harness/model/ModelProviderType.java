@@ -5,7 +5,9 @@ public enum ModelProviderType {
     OPENAI_COMPATIBLE("OpenAI Compatible"),
     ANTHROPIC("Anthropic"),
     GOOGLE_GEMINI("Google Gemini"),
-    OLLAMA("Ollama");
+    OLLAMA("Ollama"),
+    OPENCODE("OpenCode CLI"),
+    ANTIGRAVITY("Antigravity CLI");
 
     private final String displayName;
 

@@ -11,6 +11,11 @@ public record ConversationRecord(
         String harnessId,
         Instant createdAt
 ) {
+    @Override
+    public String toString() {
+        return title;
+    }
+
     public static ConversationRecord create(String title, String mode, String modelId, String harnessId) {
         return new ConversationRecord(
                 UUID.randomUUID().toString(),

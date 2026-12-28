@@ -19,6 +19,23 @@ public class PostgreSqlProvider implements DatabaseProvider {
     private final IDatabaseExceptionHandler exceptionHandler = new PostgreSqlDatabaseExceptionHandler();
 
     @Override
+    public String readOnlyTransactionSql() {
+        return "SET TRANSACTION READ ONLY";
+    }
+
+    @Override
+    public boolean commitsDdlImmediately() {
+        return false;
+    }
+
+    @Override
+    public void selectDatabase(Connection connection, String name) throws SQLException {
+        if (!name.equals(connection.getCatalog())) {
+            throw new SQLException("Choose a connection to the requested PostgreSQL database");
+        }
+    }
+
+    @Override
     public String getId() {
         return "postgresql";
     }
@@ -41,6 +58,24 @@ public class PostgreSqlProvider implements DatabaseProvider {
     @Override
     public String getConnectionStringTemplate() {
         return "jdbc:postgresql://{username}:{password}@{host}:{port}/{database}";
+    }
+
+    @Override
+    public Connection openDatabase(ConnectionConfig config, String database, boolean script) throws SQLException {
+        if (database == null || database.isBlank()) {
+            return createConnection(config);
+        }
+        String encoded = java.net.URLEncoder.encode(database, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        if (config.isConnectionString()) {
+            String url = config.getConnectionString();
+            var matcher = java.util.regex.Pattern.compile("^(jdbc:postgresql:(?://[^/?]+/)?)[^?]*(.*)$").matcher(url);
+            if (!matcher.matches()) {
+                throw new SQLException("Unsupported PostgreSQL connection URL");
+            }
+            return DriverManager.getConnection(matcher.group(1) + encoded + matcher.group(2));
+        }
+        return createConnection(new ConnectionConfig(config.getHost(), config.getPort(), encoded,
+                config.getUsername(), config.hasPassword(), config.getPassword()));
     }
 
     @Override

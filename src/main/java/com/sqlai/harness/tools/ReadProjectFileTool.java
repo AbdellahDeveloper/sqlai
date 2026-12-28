@@ -20,9 +20,9 @@ public class ReadProjectFileTool implements HarnessTool {
     public ToolSpecification specification() {
         return ToolSpecification.builder()
                 .name(name())
-                .description("Read a file inside the current project directory.")
+                .description("Read a SQL file under SQL Scripts.")
                 .parameters(JsonObjectSchema.builder()
-                        .addStringProperty("path", "Relative path inside the project directory")
+                        .addStringProperty("path", SqlScripts.PATH_HINT)
                         .required("path")
                         .build())
                 .build();
@@ -38,9 +38,23 @@ public class ReadProjectFileTool implements HarnessTool {
         JsonNode args = ToolArgs.parse(argumentsJson);
         String relPath = ToolArgs.str(args, "path");
         Path safePath = context.resolveSafeProjectPath(relPath);
+        var pending = context.pending(safePath);
+        if (pending != null) {
+            if (pending.proposed().getBytes(StandardCharsets.UTF_8).length > 32000) {
+                throw new java.io.IOException("Select a SQL file of at most 32 KB");
+            }
+            return pending.proposed();
+        }
         if (!Files.exists(safePath) || Files.isDirectory(safePath)) {
             return "Error: File not found: " + relPath;
         }
-        return Files.readString(safePath, StandardCharsets.UTF_8);
+        return readSql(safePath);
+    }
+
+    static String readSql(Path path) throws java.io.IOException {
+        if (!Files.isRegularFile(path) || Files.size(path) > 32000) {
+            throw new java.io.IOException("Select a SQL file of at most 32 KB");
+        }
+        return Files.readString(path, StandardCharsets.UTF_8);
     }
 }

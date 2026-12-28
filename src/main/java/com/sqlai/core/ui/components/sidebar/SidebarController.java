@@ -518,7 +518,7 @@ public class SidebarController {
 
         Path projectDir = project.getDirectoryPath();
         if (projectDir != null) {
-            setProjectScriptsPath(projectDir.resolve("scripts"));
+            setProjectScriptsPath(com.sqlai.core.project.resolver.ProjectPathResolver.scriptsDirectory(projectDir));
         }
 
         String dbType = project.getDbType();
@@ -1965,7 +1965,7 @@ public class SidebarController {
                 if (getItem() == null) {
                     return;
                 }
-                Dragboard db = startDragAndDrop(TransferMode.MOVE);
+                Dragboard db = startDragAndDrop(TransferMode.MOVE, TransferMode.LINK);
                 ClipboardContent content = new ClipboardContent();
                 content.putFiles(List.of(getItem()));
                 db.setContent(content);

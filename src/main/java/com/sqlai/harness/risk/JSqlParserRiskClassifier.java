@@ -1,22 +1,12 @@
 package com.sqlai.harness.risk;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
-import net.sf.jsqlparser.statement.DescribeStatement;
-import net.sf.jsqlparser.statement.ExplainStatement;
-import net.sf.jsqlparser.statement.ShowStatement;
 import net.sf.jsqlparser.statement.Statement;
 import net.sf.jsqlparser.statement.Statements;
 import net.sf.jsqlparser.statement.alter.Alter;
@@ -35,19 +25,15 @@ import net.sf.jsqlparser.util.TablesNamesFinder;
 
 public class JSqlParserRiskClassifier implements RiskClassifier {
 
-    private final Map<String, RiskAssessment> cache = new ConcurrentHashMap<>();
-
     @Override
     public RiskAssessment classify(String sql) {
         if (sql == null || sql.isBlank()) {
             return RiskAssessment.dangerous("SQL statement is empty", List.of());
         }
 
-        String normalizedKey = hashSql(sql.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT));
-        return cache.computeIfAbsent(normalizedKey, k -> evaluate(sql));
-    }
-
-    private RiskAssessment evaluate(String sql) {
+        if (sql.contains("/*!") || sql.matches("(?is).*?(?:\\b(?:INTO\\s+(?:OUTFILE|DUMPFILE)|OUTFILE|DUMPFILE|FOR\\s+(?:NO\\s+KEY\\s+)?(?:UPDATE|SHARE)|LOCK\\s+IN|NEXTVAL|SETVAL|PG_ADVISORY_LOCK|GET_LOCK|LOAD_FILE|PG_READ_FILE)\\b).*")) {
+            return RiskAssessment.dangerous("SQL contains a potentially mutating, locking or file operation", List.of());
+        }
         Statements statements;
         try {
             statements = CCJSqlParserUtil.parseStatements(sql);
@@ -82,10 +68,10 @@ public class JSqlParserRiskClassifier implements RiskClassifier {
                 reasons.add("SELECT FOR UPDATE acquires row locks");
                 return RiskLevel.NEEDS_REVIEW;
             }
-            return RiskLevel.NORMAL;
-        }
-
-        if (statement instanceof ExplainStatement || statement instanceof ShowStatement || statement instanceof DescribeStatement) {
+            if (select.toString().matches("(?is).*\\b(?:INSERT|DELETE|UPDATE|MERGE|CALL|COPY)\\b.*")) {
+                reasons.add("Possible write inside a read query");
+                return RiskLevel.DANGEROUS;
+            }
             return RiskLevel.NORMAL;
         }
 
@@ -133,8 +119,12 @@ public class JSqlParserRiskClassifier implements RiskClassifier {
         }
 
         if (statement instanceof CreateTable || statement instanceof CreateIndex || statement instanceof CreateView) {
-            reasons.add("DDL CREATE statement modifies schema");
-            return RiskLevel.NEEDS_REVIEW;
+            if (statement.toString().matches("(?is)^CREATE\\s+(?:TABLE|INDEX|VIEW)\\s+.*")) {
+                reasons.add("CREATE statement adds a database object");
+                return RiskLevel.NEEDS_REVIEW;
+            }
+            reasons.add("Schema operation may replace existing objects");
+            return RiskLevel.DANGEROUS;
         }
 
         reasons.add("Unclassified SQL statement type requires review: " + statement.getClass().getSimpleName());
@@ -160,16 +150,6 @@ public class JSqlParserRiskClassifier implements RiskClassifier {
             return List.copyOf(tables);
         } catch (Exception e) {
             return List.of();
-        }
-    }
-
-    private String hashSql(String normalizedSql) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(normalizedSql.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            return normalizedSql;
         }
     }
 }

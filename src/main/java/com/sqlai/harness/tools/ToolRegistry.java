@@ -47,7 +47,11 @@ public class ToolRegistry {
         registry.register(new RunWriteSqlTool());
         registry.register(new GetEditorStateTool());
         registry.register(new AddSqlToEditorTool());
+        registry.register(new ListSqlFilesTool());
+        registry.register(new RunSqlFileTool());
         registry.register(new ReadProjectFileTool());
+        registry.register(new WriteProjectFileTool(true));
+        registry.register(new UpdateProjectFileTool());
         registry.register(new WriteProjectFileTool());
         return registry;
     }

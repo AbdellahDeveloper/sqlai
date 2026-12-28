@@ -16,6 +16,22 @@ import com.sqlai.harness.risk.RiskLevel;
 class ApprovalPolicyAndEventBusTest {
 
     @Test
+    void approvalModesRespectDenialsAndRisk() {
+        var policy = new DefaultApprovalPolicy(new JSqlParserRiskClassifier(), new SessionApprovalRegistry());
+        var blocked = policy.evaluate(AgentMode.PLAN, "run_write_sql", true, "DROP TABLE orders");
+        var read = policy.evaluate(AgentMode.ACT, "list_tables", false, null);
+        var insert = policy.evaluate(AgentMode.ACT, "run_write_sql", true, "INSERT INTO orders VALUES (1)");
+        var drop = policy.evaluate(AgentMode.ACT, "run_write_sql", true, "DROP TABLE orders");
+        for (var mode : ApprovalMode.values()) {
+            assertFalse(mode.apply(blocked, false).allowed());
+            assertEquals(mode == ApprovalMode.ALWAYS, mode.apply(read, false).needsApproval());
+            assertEquals(mode == ApprovalMode.ALWAYS, mode.apply(insert, false).needsApproval());
+            assertEquals(mode != ApprovalMode.FULL, mode.apply(drop, false).needsApproval());
+            assertEquals(mode != ApprovalMode.FULL, mode.apply(read, true).needsApproval());
+        }
+    }
+
+    @Test
     void planModeDeniesWriteToolsAndNonSelectQueries() {
         SessionApprovalRegistry registry = new SessionApprovalRegistry();
         DefaultApprovalPolicy policy = new DefaultApprovalPolicy(new JSqlParserRiskClassifier(), registry);

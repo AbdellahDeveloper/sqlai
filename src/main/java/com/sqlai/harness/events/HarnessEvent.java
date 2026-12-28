@@ -10,6 +10,7 @@ import com.sqlai.harness.risk.RiskAssessment;
 public sealed interface HarnessEvent permits
         HarnessEvent.RunStarted,
         HarnessEvent.TokenStreamed,
+        HarnessEvent.AssistantSegment,
         HarnessEvent.AssistantCompleted,
         HarnessEvent.ToolCallRequested,
         HarnessEvent.ToolCallCompleted,
@@ -23,6 +24,10 @@ public sealed interface HarnessEvent permits
 
     Instant timestamp();
 
+    default String conversationId() {
+        return null;
+    }
+
     record RunStarted(String conversationId, String prompt, AgentMode mode, Instant timestamp) implements HarnessEvent {
         public RunStarted(String conversationId, String prompt, AgentMode mode) {
             this(conversationId, prompt, mode, Instant.now());
@@ -35,9 +40,15 @@ public sealed interface HarnessEvent permits
         }
     }
 
-    record AssistantCompleted(String conversationId, String fullText, Instant timestamp) implements HarnessEvent {
+    record AssistantSegment(String conversationId, String text, Instant timestamp) implements HarnessEvent {
+        public AssistantSegment(String conversationId, String text) {
+            this(conversationId, text, Instant.now());
+        }
+    }
+
+    record AssistantCompleted(String conversationId, String fullText, java.util.List<String> sources, Instant timestamp) implements HarnessEvent {
         public AssistantCompleted(String conversationId, String fullText) {
-            this(conversationId, fullText, Instant.now());
+            this(conversationId, fullText, java.util.List.of(), Instant.now());
         }
     }
 
@@ -47,9 +58,14 @@ public sealed interface HarnessEvent permits
         }
     }
 
-    record ToolCallCompleted(String conversationId, String toolCallId, String toolName, String result, boolean success, long durationMs, Instant timestamp) implements HarnessEvent {
-        public ToolCallCompleted(String conversationId, String toolCallId, String toolName, String result, boolean success, long durationMs) {
-            this(conversationId, toolCallId, toolName, result, success, durationMs, Instant.now());
+    enum ToolStatus {
+        DONE, FAILED, REJECTED, CANCELLED
+    }
+
+    record ToolCallCompleted(String conversationId, String toolCallId, String toolName, String result,
+                             ToolStatus status, long durationMs, Instant timestamp) implements HarnessEvent {
+        public ToolCallCompleted(String conversationId, String toolCallId, String toolName, String result, ToolStatus status, long durationMs) {
+            this(conversationId, toolCallId, toolName, result, status, durationMs, Instant.now());
         }
     }
 

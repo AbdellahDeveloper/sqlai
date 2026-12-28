@@ -14,6 +14,7 @@ public final class ModelConfig {
     private final int contextWindow;
     private final boolean supportsTools;
     private final boolean isDefault;
+    private final ReasoningEffort reasoningEffort;
 
     private ModelConfig(Builder builder) {
         this.id = builder.id;
@@ -25,6 +26,7 @@ public final class ModelConfig {
         this.contextWindow = builder.contextWindow > 0 ? builder.contextWindow : 128000;
         this.supportsTools = builder.supportsTools;
         this.isDefault = builder.isDefault;
+        this.reasoningEffort = builder.reasoningEffort != null ? builder.reasoningEffort : ReasoningEffort.DEFAULT;
     }
 
     public static Builder builder() {
@@ -41,7 +43,8 @@ public final class ModelConfig {
                 .apiKey(apiKey)
                 .contextWindow(contextWindow)
                 .supportsTools(supportsTools)
-                .isDefault(isDefault);
+                .isDefault(isDefault)
+                .reasoningEffort(reasoningEffort);
     }
 
     public String getId() {
@@ -80,9 +83,28 @@ public final class ModelConfig {
         return isDefault;
     }
 
+    public ReasoningEffort getReasoningEffort() {
+        return reasoningEffort;
+    }
+
+    public boolean matchesSearch(String query) {
+        String searchable = name + " " + modelId + " " + provider.getDisplayName() + " " + provider.name();
+        return searchable.toLowerCase(java.util.Locale.ROOT).contains(query.strip().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public String getDisplayIdentifier() {
+        if (provider == ModelProviderType.OPENCODE) {
+            return modelId.startsWith("opencode/") ? modelId : "opencode/" + modelId;
+        }
+        if (provider == ModelProviderType.ANTIGRAVITY) {
+            return modelId.startsWith("antigravity/") ? modelId : "antigravity/" + modelId;
+        }
+        return (name != null && !name.isBlank()) ? name : modelId;
+    }
+
     @Override
     public String toString() {
-        return name + " (" + provider.getDisplayName() + ")";
+        return getDisplayIdentifier() + " (" + provider.getDisplayName() + ")";
     }
 
     public static final class Builder {
@@ -95,6 +117,7 @@ public final class ModelConfig {
         private int contextWindow = 128000;
         private boolean supportsTools = true;
         private boolean isDefault = false;
+        private ReasoningEffort reasoningEffort = ReasoningEffort.DEFAULT;
 
         public Builder id(String id) {
             if (id != null && !id.isBlank()) {
@@ -140,6 +163,11 @@ public final class ModelConfig {
 
         public Builder isDefault(boolean isDefault) {
             this.isDefault = isDefault;
+            return this;
+        }
+
+        public Builder reasoningEffort(ReasoningEffort reasoningEffort) {
+            this.reasoningEffort = reasoningEffort;
             return this;
         }
 

@@ -43,6 +43,6 @@ public class AddSqlToEditorTool implements HarnessTool {
             return "Error: 'sql' parameter is required.";
         }
         bridge.insertSql(sql);
-        return "Inserted SQL into editor.";
+        return "Proposed SQL insertion for file review.";
     }
 }

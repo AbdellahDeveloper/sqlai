@@ -1,5 +1,6 @@
 package com.sqlai.harness.tools;
 
+import com.sqlai.harness.policy.ApprovalMode;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -13,6 +14,31 @@ import com.sqlai.core.db.dto.ConnectionConfig;
 
 public class ToolExecutionContext {
 
+    private final ApprovalMode approvalMode;
+    private WebSearchTool webSearch;
+
+    public ApprovalMode approvalMode() {
+        return approvalMode;
+    }
+
+    public void enableSearch(com.sqlai.harness.web.WebSearchProvider provider) {
+        webSearch = new WebSearchTool(provider);
+    }
+
+    public WebSearchTool webSearch() {
+        return webSearch;
+    }
+
+    private boolean rolledBack;
+
+    public boolean consumeRollback() {
+        boolean rollback = rolledBack;
+        rolledBack = false;
+        return rollback;
+    }
+
+    private volatile boolean cancelled;
+    private java.util.function.BiPredicate<String, Integer> commitReview = (sql, count) -> false;
     private final String dbType;
     private final ConnectionConfig connectionConfig;
     private final Path projectRoot;
@@ -29,12 +55,27 @@ public class ToolExecutionContext {
             int rowLimit,
             int statementTimeoutSeconds
     ) {
+        this(dbType, connectionConfig, projectRoot, editorBridge, rowLimit, statementTimeoutSeconds, ApprovalMode.ALWAYS);
+    }
+
+    public ToolExecutionContext(String dbType, ConnectionConfig connectionConfig, Path projectRoot,
+                                EditorBridge editorBridge, int rowLimit, int statementTimeoutSeconds, ApprovalMode approvalMode) {
+        this.approvalMode = Objects.requireNonNull(approvalMode);
         this.dbType = dbType;
         this.connectionConfig = connectionConfig;
         this.projectRoot = projectRoot != null ? projectRoot.toAbsolutePath().normalize() : null;
         this.editorBridge = editorBridge;
         this.rowLimit = rowLimit > 0 ? rowLimit : 200;
         this.statementTimeoutSeconds = statementTimeoutSeconds > 0 ? statementTimeoutSeconds : 30;
+    }
+
+    public void setCommitReview(java.util.function.BiPredicate<String, Integer> review) {
+        this.commitReview = Objects.requireNonNull(review);
+    }
+
+    public boolean confirmCommit(String sql, int count) {
+        rolledBack = cancelled || !commitReview.test(sql, count);
+        return !rolledBack && !cancelled && !Thread.currentThread().isInterrupted();
     }
 
     public String getDbType() {
@@ -61,7 +102,32 @@ public class ToolExecutionContext {
         return statementTimeoutSeconds;
     }
 
+    private String database;
+
+    public void selectDatabase(String name) {
+        database = name == null ? "" : name.strip();
+    }
+
+    public String database() {
+        return database != null ? database : connectionConfig == null ? null : connectionConfig.getDatabase();
+    }
+
+    public String catalog(Connection connection) throws SQLException {
+        String name = database();
+        if (name == null || name.isBlank()) {
+            name = connection.getCatalog();
+        }
+        if (name == null || name.isBlank()) {
+            throw new SQLException("Select a database in the assistant database field.");
+        }
+        return name;
+    }
+
     public Connection openDatabaseConnection() throws SQLException {
+        return openDatabaseConnection(false);
+    }
+
+    public Connection openDatabaseConnection(boolean script) throws SQLException {
         if (connectionConfig == null || dbType == null || dbType.isBlank()) {
             throw new SQLException("No active database connection configured");
         }
@@ -69,7 +135,7 @@ public class ToolExecutionContext {
         if (provider == null) {
             throw new SQLException("Unsupported database type: " + dbType);
         }
-        return provider.createConnection(connectionConfig);
+        return provider.openDatabase(connectionConfig, database(), script);
     }
 
     public DatabaseProvider getDatabaseProvider() {
@@ -89,7 +155,14 @@ public class ToolExecutionContext {
         activeStatement.set(null);
     }
 
+    public void checkCancelled() throws SQLException {
+        if (cancelled || Thread.currentThread().isInterrupted()) {
+            throw new SQLException("Cancelled");
+        }
+    }
+
     public void cancelActiveStatement() {
+        cancelled = true;
         Statement stmt = activeStatement.get();
         if (stmt != null) {
             try {
@@ -99,15 +172,19 @@ public class ToolExecutionContext {
         }
     }
 
+    ScriptReview review() {
+        return editorBridge == null ? null : editorBridge.review();
+    }
+
+    ScriptReview.Change pending(Path path) {
+        return review() == null ? null : review().find(path);
+    }
+
+    SqlScripts scripts() {
+        return new SqlScripts(projectRoot);
+    }
+
     public Path resolveSafeProjectPath(String relativePath) {
-        if (projectRoot == null) {
-            throw new IllegalStateException("Project root is not configured");
-        }
-        Objects.requireNonNull(relativePath, "Path cannot be null");
-        Path resolved = projectRoot.resolve(relativePath).toAbsolutePath().normalize();
-        if (!resolved.startsWith(projectRoot)) {
-            throw new SecurityException("Path traversal detected outside project root: " + relativePath);
-        }
-        return resolved;
+        return scripts().resolve(relativePath);
     }
 }

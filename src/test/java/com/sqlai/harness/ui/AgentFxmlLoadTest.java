@@ -11,6 +11,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.sqlai.harness.events.TimelineItem;
+import com.sqlai.harness.events.HarnessEvent.ToolStatus;
+import com.sqlai.harness.model.ConversationRecord;
+import com.sqlai.harness.persistence.SqliteConversationRepository;
+import java.util.List;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -56,5 +61,227 @@ class AgentFxmlLoadTest {
             assertNull(error.get(), () -> "Failed loading " + path + ": " + error.get());
             assertNotNull(root.get(), "Root was null for " + path);
         }
+    }
+
+    @Test
+    void sqlBlocksAndCommitActionsUseNativeControls() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var message = new FXMLLoader(getClass().getResource("/fxml/agent/message-item.fxml"));
+            Parent view = message.load();
+            MessageItemController controller = message.getController();
+            controller.setContent("Assistant", "", "Query\n```sql\nSELECT 1\n```", "msg-card-assistant");
+            var sql = (javafx.scene.control.TextArea) view.lookup(".text-area");
+            assertNotNull(sql);
+            assertTrue(!sql.isEditable() && sql.getText().equals("SELECT 1"));
+            var approval = new FXMLLoader(getClass().getResource("/fxml/agent/approval-card.fxml"));
+            Parent card = approval.load();
+            ApprovalCardController review = approval.getController();
+            var decision = new java.util.concurrent.CompletableFuture<com.sqlai.harness.policy.ApprovalResponse>();
+            review.configure("commit_transaction", "DELETE FROM demo", null, decision);
+            assertNull(card.lookup("#approveSessionButton"));
+            ((javafx.scene.control.Button) card.lookup("#rejectButton")).fire();
+            assertTrue(decision.join().decision() == com.sqlai.harness.policy.ApprovalDecision.REJECT);
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void referencesPreserveDraftAtCaret() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-view.fxml"));
+            loader.load();
+            AgentViewController controller = loader.getController();
+            var input = (javafx.scene.control.TextArea) loader.getNamespace().get("promptInput");
+            input.setText("Explain please");
+            input.positionCaret(7);
+            controller.insertReferences("@\"sales report.sql\"");
+            assertTrue(input.getText().equals("Explain @\"sales report.sql\" please"));
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void composerKeepsSendOnRightWithOrWithoutUsage() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            Parent root = FXMLLoader.load(getClass().getResource("/fxml/agent/agent-view.fxml"));
+            new javafx.scene.Scene(root, 420, 550);
+            root.resize(420, 550);
+            root.applyCss();
+            assertTrue(root.lookup("#modelSelector") instanceof javafx.scene.control.Button);
+            assertNull(root.lookup("#searchToggle"));
+            assertNull(root.lookup("#findModelButton"));
+            root.layout();
+            var selector = root.lookup("#conversationSelector");
+            var rename = root.lookup("#renameButton");
+            assertTrue(selector.getParent() == rename.getParent());
+            assertTrue(selector.getBoundsInParent().getMaxX() < rename.getBoundsInParent().getMinX());
+            var send = root.lookup("#sendButton");
+            var usage = (javafx.scene.control.Label) root.lookup("#usageLabel");
+            for (String value : java.util.List.of("", "3%")) {
+                usage.setText(value);
+                root.layout();
+                assertTrue(Math.abs(send.getBoundsInParent().getMaxX() - send.getParent().getLayoutBounds().getWidth()) < 2);
+            }
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void decisionsRemoveThePromptAndRejectionKeepsOnlyTheToolCall() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var messages = new javafx.scene.layout.VBox();
+            var details = new javafx.scene.control.TextArea("query");
+            var tool = new javafx.scene.control.TitledPane("web_search · Running", details);
+            messages.getChildren().add(tool);
+            for (String button : java.util.List.of("#approveOnceButton", "#rejectButton")) {
+                var loader = new FXMLLoader(getClass().getResource("/fxml/agent/approval-card.fxml"));
+                Parent card = loader.load();
+                messages.getChildren().add(card);
+                ApprovalCardController review = loader.getController();
+                var future = new java.util.concurrent.CompletableFuture<com.sqlai.harness.policy.ApprovalResponse>();
+                review.configure("web_search", "query", null, future);
+                assertNull(card.lookup("#rejectReasonField"));
+                assertTrue(card.lookup("#queryLabel").isVisible());
+                ((javafx.scene.control.Button) card.lookup(button)).fire();
+                assertTrue(future.isDone());
+                assertTrue(messages.getChildren().equals(java.util.List.of(tool)));
+            }
+            AgentViewController.renderToolResult(tool, new com.sqlai.harness.events.TimelineItem.Result(
+                    "call", "web_search", "internal rejection", com.sqlai.harness.events.HarnessEvent.ToolStatus.REJECTED, 10));
+            assertTrue(tool.getText().equals("web_search · Rejected"));
+            assertTrue(!tool.isExpanded() && details.getText().equals("query"));
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void reopensInExecutionOrder(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+        var database = directory.resolve("project.db");
+        var repository = new SqliteConversationRepository();
+        var conversation = ConversationRecord.create("Test", "PLAN", "model", "agent");
+        repository.saveConversation(database, conversation);
+        var chat = conversation.conversationId();
+        List<TimelineItem> items = List.of(
+                new TimelineItem.User("Find docs", "Plan"),
+                new TimelineItem.Assistant("First search", List.of(), true),
+                new TimelineItem.Call("1", "web_search", "first"),
+                new TimelineItem.Result("1", "web_search", "", ToolStatus.REJECTED, 10),
+                new TimelineItem.Assistant("Second search", List.of(), true),
+                new TimelineItem.Call("2", "web_search", "second"),
+                new TimelineItem.Result("2", "web_search", "docs", ToolStatus.DONE, 20),
+                new TimelineItem.Assistant("Found", List.of("https://example.org"), false),
+                new TimelineItem.Finished(false, 3));
+        items.forEach(item -> repository.appendMessage(database, item.save(chat)));
+        var loaded = repository.listMessages(database, chat).stream().map(TimelineItem::from).toList();
+        org.junit.jupiter.api.Assertions.assertEquals(items, loaded);
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-view.fxml"));
+            loader.load();
+            AgentViewController controller = loader.getController();
+            loaded.forEach(controller::render);
+            var rows = ((javafx.scene.layout.VBox) loader.getNamespace().get("messagesContainer")).getChildren();
+            assertTrue(rows.size() == 7);
+            assertTrue(rows.get(1).lookup("#roleLabel").isVisible());
+            assertTrue(!rows.get(3).lookup("#roleLabel").isManaged());
+            assertTrue(!rows.get(5).lookup("#roleLabel").isVisible());
+            var rejected = (javafx.scene.control.TitledPane) rows.get(2);
+            assertTrue(rejected.getText().equals("web_search · Rejected") && !rejected.isExpanded());
+            var completed = (javafx.scene.control.TitledPane) rows.get(4);
+            assertTrue(completed.getText().equals("web_search · Done · 20 ms"));
+            assertTrue(((javafx.scene.control.TextArea) completed.getContent()).getText().equals("Arguments\nsecond\n\nResult\ndocs"));
+            assertTrue(((javafx.scene.control.Label) rows.getLast()).getText().equals("Done · 3 steps"));
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void toolFirstRepliesKeepEachPromptSeparate() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-view.fxml"));
+            loader.load();
+            AgentViewController controller = loader.getController();
+            var rows = ((javafx.scene.layout.VBox) loader.getNamespace().get("messagesContainer")).getChildren();
+            var approvals = (javafx.scene.control.ComboBox<?>) loader.getNamespace().get("approvalSelector");
+            assertTrue(approvals.getItems().size() == 3);
+            assertTrue(approvals.getValue() == com.sqlai.harness.policy.ApprovalMode.ALWAYS);
+            assertNotNull(approvals.getTooltip());
+            for (String prompt : List.of("List tables", "Show books")) {
+                int start = rows.size();
+                controller.render(new TimelineItem.User(prompt, "Act"));
+                var user = rows.get(start);
+                var body = (javafx.scene.control.Label) user.lookup("#bodyLabel");
+                assertTrue(((javafx.scene.control.Label) user.lookup("#roleLabel")).getText().equals("You"));
+                for (String name : List.of("list_tables", "run_select")) {
+                    controller.render(new TimelineItem.Call(name, name, "{}"));
+                    controller.render(new TimelineItem.Result(name, name, "books", ToolStatus.DONE, 5));
+                }
+                controller.render(new TimelineItem.Assistant("Found books", List.of(), false));
+                controller.render(new TimelineItem.Finished(false, 3));
+                assertTrue(body.isVisible() && body.isManaged() && body.getText().equals(prompt));
+                var badge = (javafx.scene.control.Label) rows.get(start + 1).lookup(".msg-role-label");
+                assertTrue(badge.isVisible() && badge.getText().equals("Assistant"));
+                assertTrue(rows.get(start + 2) instanceof javafx.scene.control.TitledPane);
+                assertTrue(rows.get(start + 3) instanceof javafx.scene.control.TitledPane);
+                assertTrue(!rows.get(start + 4).lookup("#roleLabel").isManaged());
+            }
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void historyLoadsRecentTurnsAndPrependsEarlierMessages() throws Exception {
+        var done = new java.util.concurrent.CompletableFuture<Void>();
+        Platform.runLater(() -> {
+            try {
+                var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-view.fxml"));
+                loader.load();
+                AgentViewController controller = loader.getController();
+                var rows = ((javafx.scene.layout.VBox) loader.getNamespace().get("messagesContainer")).getChildren();
+                var send = (javafx.scene.control.Button) loader.getNamespace().get("sendButton");
+                var items = new java.util.ArrayList<TimelineItem>();
+                for (int i = 0; i < 8; i++) {
+                    items.add(new TimelineItem.User("Prompt " + i, "Plan"));
+                    items.add(new TimelineItem.Assistant("**Reply** " + i, List.of(), false));
+                    items.add(new TimelineItem.Finished(false, 1));
+                }
+                send.disableProperty().addListener((obs, oldValue, disabled) -> {
+                    if (!disabled) {
+                        Platform.runLater(() -> {
+                            try {
+                                if (rows.getFirst() instanceof javafx.scene.control.Button earlier) {
+                                    assertTrue(rows.size() == 19);
+                                    earlier.fire();
+                                } else {
+                                    assertTrue(rows.size() == 24);
+                                    for (int i = 0; i < 8; i++) {
+                                        var body = (javafx.scene.control.Label) rows.get(3 * i).lookup("#bodyLabel");
+                                        assertTrue(body.getText().equals("Prompt " + i));
+                                    }
+                                    done.complete(null);
+                                }
+                            } catch (Throwable error) {
+                                done.completeExceptionally(error);
+                            }
+                        });
+                    }
+                });
+                controller.renderPage(items, items.size(), true);
+            } catch (Throwable error) {
+                done.completeExceptionally(error);
+            }
+        });
+        done.get(20, TimeUnit.SECONDS);
     }
 }

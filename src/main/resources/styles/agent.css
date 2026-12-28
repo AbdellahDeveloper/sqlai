@@ -23,10 +23,29 @@
 .msg-card-error,
 .approval-card,
 .composer-card {
-    -fx-border-color: -fx-box-border;
-    -fx-border-radius: 4;
-    -fx-background-radius: 4;
-    -fx-padding: 8;
+    -fx-padding: 4;
+}
+
+.agent-usage,
+.message-meta {
+    -fx-font-size: 11px;
+    -fx-text-fill: -fx-mid-text-color;
+}
+
+.msg-card-user .msg-role-label,
+.msg-card-assistant .msg-role-label {
+    -fx-background-radius: 20;
+    -fx-padding: 3 10;
+}
+
+.msg-card-user .msg-role-label {
+    -fx-background-color: -fx-accent;
+    -fx-text-fill: ladder(-fx-accent, white 49%, black 50%);
+}
+
+.msg-card-assistant .msg-role-label {
+    -fx-background-color: derive(-fx-base, -8%);
+    -fx-text-fill: -fx-text-base-color;
 }
 
 .msg-role-label {
@@ -36,6 +55,17 @@
 
 .msg-body-label {
     -fx-wrap-text: true;
+}
+
+.agent-markdown-view {
+    -fx-background-color: transparent;
+}
+
+.agent-markdown-view .markdown-codeblock-box {
+    -fx-background-color: -fx-control-inner-background;
+    -fx-border-color: -fx-box-border;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
 }
 
 .approval-title {

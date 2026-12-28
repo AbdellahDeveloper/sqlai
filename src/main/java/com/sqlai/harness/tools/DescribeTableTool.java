@@ -45,7 +45,7 @@ public class DescribeTableTool implements HarnessTool {
         try (Connection conn = context.openDatabaseConnection()) {
             DatabaseProvider provider = context.getDatabaseProvider();
             MetadataRepository repo = provider.createMetadataRepository(conn);
-            String db = context.getConnectionConfig().getDatabase();
+            String db = context.catalog(conn);
             List<Column> columns = repo.listColumns(db, null, table);
             if (columns.isEmpty()) {
                 return "No columns found for table: " + table;

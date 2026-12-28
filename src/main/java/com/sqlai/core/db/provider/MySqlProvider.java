@@ -20,6 +20,21 @@ public class MySqlProvider implements DatabaseProvider {
     private final IDatabaseExceptionHandler exceptionHandler = new MySqlDatabaseExceptionHandler();
 
     @Override
+    public String readOnlyTransactionSql() {
+        return "START TRANSACTION READ ONLY";
+    }
+
+    @Override
+    public boolean commitsDdlImmediately() {
+        return true;
+    }
+
+    @Override
+    public void selectDatabase(Connection connection, String name) throws SQLException {
+        connection.setCatalog(name);
+    }
+
+    @Override
     public String getId() {
         return "mysql";
     }

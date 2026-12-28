@@ -19,6 +19,29 @@ public interface DatabaseProvider {
 
     Connection createConnection(ConnectionConfig config) throws SQLException;
 
+    String readOnlyTransactionSql();
+
+    boolean commitsDdlImmediately();
+
+    void selectDatabase(Connection connection, String name) throws SQLException;
+
+    default Connection openDatabase(ConnectionConfig config, String database, boolean script) throws SQLException {
+        Connection connection = script ? createScriptConnection(config) : createConnection(config);
+        try {
+            if (database != null && !database.isBlank() && !database.equals(connection.getCatalog())) {
+                selectDatabase(connection, database);
+            }
+            return connection;
+        } catch (SQLException | RuntimeException e) {
+            connection.close();
+            throw e;
+        }
+    }
+
+    default String explainSql(String sql) {
+        return "EXPLAIN " + sql;
+    }
+
     default Connection createScriptConnection(ConnectionConfig config) throws SQLException {
         return createConnection(config);
     }

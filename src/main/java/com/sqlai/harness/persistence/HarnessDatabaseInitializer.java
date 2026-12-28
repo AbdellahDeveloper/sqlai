@@ -38,10 +38,16 @@ public class HarnessDatabaseInitializer {
                     api_key TEXT,
                     context_window INTEGER NOT NULL DEFAULT 128000,
                     supports_tools INTEGER NOT NULL DEFAULT 1,
+                    reasoning_effort TEXT NOT NULL DEFAULT 'DEFAULT',
                     is_default INTEGER NOT NULL DEFAULT 0
                 );
             """);
 
+            try (var columns = connection.getMetaData().getColumns(null, null, "models", "reasoning_effort")) {
+                if (!columns.next()) {
+                    statement.execute("ALTER TABLE models ADD COLUMN reasoning_effort TEXT NOT NULL DEFAULT 'DEFAULT'");
+                }
+            }
             statement.execute("""
                 CREATE TABLE IF NOT EXISTS harnesses (
                     id TEXT PRIMARY KEY,

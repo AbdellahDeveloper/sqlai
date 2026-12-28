@@ -40,6 +40,7 @@ class HarnessPersistenceTest {
 
         ModelConfig model = ModelConfig.builder()
                 .name("GPT-4o")
+                .reasoningEffort(com.sqlai.harness.model.ReasoningEffort.LOW)
                 .provider(ModelProviderType.OPENAI)
                 .modelId("gpt-4o")
                 .apiUrl("https://api.openai.com/v1")
@@ -66,6 +67,7 @@ class HarnessPersistenceTest {
 
         Optional<ModelConfig> loaded = repository.findById(model.getId());
         assertTrue(loaded.isPresent());
+        assertEquals(model.getReasoningEffort(), loaded.get().getReasoningEffort());
         assertEquals("sk-secret-test-key-12345", loaded.get().getApiKey());
         assertEquals("GPT-4o", loaded.get().getName());
         assertTrue(loaded.get().isDefault());
@@ -126,6 +128,9 @@ class HarnessPersistenceTest {
         repository.appendMessage(projectDb, toolUse);
         repository.appendMessage(projectDb, toolResult);
 
+        repository.saveConversation(projectDb, new ConversationRecord(conv.conversationId(), "Renamed", "ACT",
+                "model-2", conv.harnessId(), conv.createdAt()));
+        assertEquals("Renamed", repository.findConversation(projectDb, conv.conversationId()).orElseThrow().title());
         assertEquals(1, repository.listConversations(projectDb).size());
         List<MessageRecord> messages = repository.listMessages(projectDb, conv.conversationId());
         assertEquals(3, messages.size());
@@ -136,5 +141,22 @@ class HarnessPersistenceTest {
         repository.deleteConversation(projectDb, conv.conversationId());
         assertTrue(repository.listConversations(projectDb).isEmpty());
         assertTrue(repository.listMessages(projectDb, conv.conversationId()).isEmpty());
+    }
+
+    @Test
+    void batchRemovalRollsBackOnFailureAndPreservesUncheckedModels() throws Exception {
+        var path = tempDir.resolve("models.db");
+        var repo = new SqliteModelRepository(path, new AesGcmEncryptionService(new FileSecurityKeyProvider(tempDir.resolve("key"))));
+        var first = ModelConfig.builder().id("a").name("Alpha").modelId("a").provider(ModelProviderType.OPENAI).build();
+        repo.saveAll(List.of(first, first.toBuilder().id("b").build(), first.toBuilder().id("c").build()));
+        try (var db = new SqliteConnectionFactory().getConnection(path); var stmt = db.createStatement()) {
+            stmt.execute("CREATE TRIGGER prevent_delete BEFORE DELETE ON models WHEN OLD.id='b' BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+            org.junit.jupiter.api.Assertions.assertThrows(com.sqlai.core.project.exception.ProjectException.class,
+                    () -> repo.deleteByIds(List.of("a", "b")));
+            assertEquals(3, repo.findAll().size());
+            stmt.execute("DROP TRIGGER prevent_delete");
+        }
+        repo.deleteByIds(List.of("a", "b"));
+        assertEquals(List.of("c"), repo.findAll().stream().map(ModelConfig::getId).toList());
     }
 }

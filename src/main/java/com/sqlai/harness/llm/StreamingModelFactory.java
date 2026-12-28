@@ -20,23 +20,17 @@ public class StreamingModelFactory {
         Duration timeout = Duration.ofSeconds(120);
 
         return switch (provider) {
-            case OPENAI -> {
-                OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder builder = OpenAiStreamingChatModel.builder()
-                        .apiKey(config.getApiKey())
+            case OPENAI, OPENAI_COMPATIBLE -> {
+                var builder = OpenAiStreamingChatModel.builder()
+                        .apiKey(provider == ModelProviderType.OPENAI_COMPATIBLE && config.getApiKey().isBlank()
+                                ? "not-needed" : config.getApiKey())
                         .modelName(config.getModelId())
                         .timeout(timeout);
-                if (config.getApiUrl() != null && !config.getApiUrl().isBlank()) {
+                if (!config.getApiUrl().isBlank()) {
                     builder.baseUrl(config.getApiUrl().trim());
                 }
-                yield builder.build();
-            }
-            case OPENAI_COMPATIBLE -> {
-                OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder builder = OpenAiStreamingChatModel.builder()
-                        .apiKey(config.getApiKey().isBlank() ? "not-needed" : config.getApiKey())
-                        .modelName(config.getModelId())
-                        .timeout(timeout);
-                if (config.getApiUrl() != null && !config.getApiUrl().isBlank()) {
-                    builder.baseUrl(config.getApiUrl().trim());
+                if (config.getReasoningEffort() != com.sqlai.harness.model.ReasoningEffort.DEFAULT) {
+                    builder.reasoningEffort(config.getReasoningEffort().getCliValue());
                 }
                 yield builder.build();
             }
@@ -60,6 +54,8 @@ public class StreamingModelFactory {
                         .timeout(timeout)
                         .build();
             }
+            case OPENCODE -> new OpenCodeCliStreamingChatModel(config);
+            case ANTIGRAVITY -> new AntigravityCliStreamingChatModel(config);
         };
     }
 }

@@ -114,11 +114,8 @@ class TableViewComponentTest {
     }
 
     @Test
-    void testClearFilterVisibilityOnFilterApplied() throws InterruptedException {
-        CountDownLatch latch = new CountDownLatch(1);
-
-        Platform.runLater(() -> {
-            try {
+    void testClearFilterVisibilityOnFilterApplied() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
                 TableViewComponent comp = new TableViewComponent(
                         "actor",
                         "sakila",
@@ -127,17 +124,8 @@ class TableViewComponentTest {
                             throw new SQLException("Mock connection");
                         });
 
-                Button clearBtn = null;
-                TextField filterField = null;
-                for (javafx.scene.Node node : ((javafx.scene.layout.HBox) comp.getTop()).getChildren()) {
-                    if (node instanceof Button b && b.getTooltip() != null
-                            && "Clear Filter".equals(b.getTooltip().getText())) {
-                        clearBtn = b;
-                    } else if (node instanceof TextField tf) {
-                        filterField = tf;
-                    }
-                }
-
+                var clearBtn = (Button) comp.lookup("#clearFilterBtn");
+                var filterField = (TextField) comp.lookup("#filterField");
                 assertNotNull(clearBtn);
                 assertNotNull(filterField);
                 assertFalse(clearBtn.isVisible());
@@ -154,14 +142,10 @@ class TableViewComponentTest {
                 assertFalse(clearBtn.isVisible());
                 assertFalse(clearBtn.isManaged());
                 assertEquals("", filterField.getText());
-            } catch (Throwable t) {
-                fail(t);
-            } finally {
-                latch.countDown();
-            }
+                return null;
         });
-
-        assertTrue(latch.await(5, TimeUnit.SECONDS));
+        Platform.runLater(task);
+        task.get(5, TimeUnit.SECONDS);
     }
 
     @Test

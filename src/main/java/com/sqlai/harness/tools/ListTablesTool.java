@@ -34,7 +34,7 @@ public class ListTablesTool implements HarnessTool {
         try (Connection conn = context.openDatabaseConnection()) {
             DatabaseProvider provider = context.getDatabaseProvider();
             MetadataRepository repo = provider.createMetadataRepository(conn);
-            String db = context.getConnectionConfig().getDatabase();
+            String db = context.catalog(conn);
             List<Table> tables = repo.listTables(db, null);
             if (tables.isEmpty()) {
                 return "No tables found.";

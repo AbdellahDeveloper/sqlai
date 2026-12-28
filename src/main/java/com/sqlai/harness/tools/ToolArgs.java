@@ -1,8 +1,7 @@
 package com.sqlai.harness.tools;
 
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
+import com.sqlai.core.ui.components.tableview.model.QueryResult;
+import java.util.StringJoiner;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,36 +29,19 @@ final class ToolArgs {
         return (val != null && !val.isNull()) ? val.asText("") : "";
     }
 
-    static String formatResultSet(ResultSet rs, int maxRows) throws SQLException {
-        ResultSetMetaData meta = rs.getMetaData();
-        int cols = meta.getColumnCount();
-        StringBuilder sb = new StringBuilder();
-        for (int i = 1; i <= cols; i++) {
-            if (i > 1) {
-                sb.append('\t');
+    static String formatResult(QueryResult result, int limit) {
+        var header = new StringJoiner("\t");
+        result.columns().forEach(column -> header.add(column.getName()));
+        var text = new StringBuilder(header.toString()).append('\n');
+        for (var row : result.rows()) {
+            var values = new StringJoiner("\t");
+            row.getValues().forEach(value -> values.add(value == null ? "NULL"
+                    : value.toString().replace('\t', ' ').replace('\n', ' ')));
+            text.append(values).append('\n');
+            if (text.length() >= 24000) {
+                return text.substring(0, 24000) + "[truncated]";
             }
-            sb.append(meta.getColumnLabel(i));
         }
-        sb.append('\n');
-
-        int count = 0;
-        boolean truncated = false;
-        while (rs.next()) {
-            if (count >= maxRows) {
-                truncated = true;
-                break;
-            }
-            for (int i = 1; i <= cols; i++) {
-                if (i > 1) {
-                    sb.append('\t');
-                }
-                Object val = rs.getObject(i);
-                sb.append(val != null ? val.toString().replace('\t', ' ').replace('\n', ' ') : "NULL");
-            }
-            sb.append('\n');
-            count++;
-        }
-        sb.append("\n[rows=").append(count).append(", truncated=").append(truncated).append(']');
-        return sb.toString();
+        return text + "[rows=" + result.rows().size() + ", limit=" + limit + "]";
     }
 }

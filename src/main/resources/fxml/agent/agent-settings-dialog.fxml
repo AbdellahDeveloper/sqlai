@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
+<?import com.sqlai.harness.ui.AgentButton?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.SplitPane?>
-<?import javafx.scene.control.Tab?>
-<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.GridPane?>
@@ -17,112 +18,107 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane prefHeight="500.0" prefWidth="720.0" stylesheets="@../../styles/agent.css"
+<BorderPane prefHeight="565.0" prefWidth="810.0" stylesheets="@../../styles/agent.css"
             xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.sqlai.harness.ui.AgentSettingsController">
     <center>
         <TabPane tabClosingPolicy="UNAVAILABLE">
-            <tabs>
-                <Tab text="Models">
-                    <content>
-                        <SplitPane dividerPositions="0.34">
-                            <items>
-                                <VBox spacing="8.0">
-                                    <padding>
-                                        <Insets top="10.0" right="10.0" bottom="10.0" left="10.0" />
-                                    </padding>
-                                    <Label text="Saved Models (index.db)" styleClass="agent-title" />
-                                    <ListView fx:id="modelsListView" VBox.vgrow="ALWAYS" />
-                                    <HBox spacing="6.0">
-                                        <Button text="New Model" onAction="#handleNewModel" />
-                                        <Button text="Delete" onAction="#handleDeleteModel" />
-                                    </HBox>
-                                </VBox>
-                                <VBox spacing="10.0">
-                                    <padding>
-                                        <Insets top="14.0" right="14.0" bottom="14.0" left="14.0" />
-                                    </padding>
-                                    <Label text="Model Configuration" styleClass="agent-title" />
-                                    <GridPane hgap="10.0" vgap="10.0">
-                                        <Label text="Display Name:" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-                                        <TextField fx:id="modelNameField" promptText="e.g. GPT-4o" GridPane.columnIndex="1" GridPane.rowIndex="0" prefWidth="280.0" />
+        <Tab text="Models">
+        <SplitPane dividerPositions="0.38">
+            <items>
+                <VBox spacing="8.0">
+                    <padding>
+                        <Insets top="10.0" right="10.0" bottom="10.0" left="10.0" />
+                    </padding>
+                    <Label text="Saved models" styleClass="agent-title" />
+                    <TextField fx:id="modelSearch" promptText="Search name, model ID or provider" />
+                    <HBox spacing="6">
+                        <AgentButton fx:id="selectVisible" onAction="#handleSelectVisible" icon="fas-check-double" hint="Select all visible models" />
+                        <AgentButton fx:id="clearChecked" onAction="#handleClearChecked" icon="fas-times" hint="Clear all selections, including hidden models" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <AgentButton onAction="#handleNewModel" icon="fas-plus" hint="Add a model" />
+                        <AgentButton fx:id="removeChecked" onAction="#handleRemoveChecked" icon="fas-trash" hint="Remove all checked models, including hidden models" />
+                    </HBox>
+                    <ListView fx:id="modelsListView" VBox.vgrow="ALWAYS" />
+                    <HBox spacing="6.0">
+                        <AgentButton onAction="#handleDiscoverAntigravity" maxWidth="Infinity" HBox.hgrow="ALWAYS" icon="fas-download" hint="Discover and import Antigravity models" text="Antigravity" />
+                        <AgentButton onAction="#handleDiscoverOpenCode" maxWidth="Infinity" HBox.hgrow="ALWAYS" icon="fas-download" hint="Discover and import OpenCode models" text="OpenCode" />
+                    </HBox>
+                </VBox>
+                <VBox spacing="10.0">
+                    <padding>
+                        <Insets top="14.0" right="14.0" bottom="14.0" left="14.0" />
+                    </padding>
+                    <Label text="Model Configuration" styleClass="agent-title" />
+                    <GridPane hgap="10.0" vgap="10.0">
+                        <Label text="Display Name:" GridPane.columnIndex="0" GridPane.rowIndex="0" />
+                        <TextField fx:id="modelNameField" promptText="e.g. GPT-4o or Gemini 4 Hydrogen" GridPane.columnIndex="1" GridPane.rowIndex="0" prefWidth="280.0" />
 
-                                        <Label text="Provider:" GridPane.columnIndex="0" GridPane.rowIndex="1" />
-                                        <ComboBox fx:id="providerComboBox" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity" />
+                        <Label text="Provider:" GridPane.columnIndex="0" GridPane.rowIndex="1" />
+                        <ComboBox fx:id="providerComboBox" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity" />
 
-                                        <Label text="Model ID:" GridPane.columnIndex="0" GridPane.rowIndex="2" />
-                                        <TextField fx:id="modelIdField" promptText="e.g. gpt-4o, claude-3-7-sonnet-20250219" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label text="Model ID:" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+                        <TextField fx:id="modelIdField" promptText="e.g. gpt-4o, gemini-4-hydrogen-medium" GridPane.columnIndex="1" GridPane.rowIndex="2" />
 
-                                        <Label text="API URL:" GridPane.columnIndex="0" GridPane.rowIndex="3" />
-                                        <TextField fx:id="apiUrlField" promptText="Optional (required for Ollama / OpenAI-compatible)" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <Label fx:id="apiUrlLabel" text="API URL:" GridPane.columnIndex="0" GridPane.rowIndex="3" />
+                        <TextField fx:id="apiUrlField" promptText="Optional (required for Ollama / OpenAI-compatible)" GridPane.columnIndex="1" GridPane.rowIndex="3" />
 
-                                        <Label text="API Key:" GridPane.columnIndex="0" GridPane.rowIndex="4" />
-                                        <PasswordField fx:id="apiKeyField" promptText="Encrypted with .security/.master.key" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                        <Label text="API Key:" GridPane.columnIndex="0" GridPane.rowIndex="4" />
+                        <PasswordField fx:id="apiKeyField" promptText="Encrypted with .security/.master.key" GridPane.columnIndex="1" GridPane.rowIndex="4" />
 
-                                        <Label text="Context Window:" GridPane.columnIndex="0" GridPane.rowIndex="5" />
-                                        <TextField fx:id="contextWindowField" text="128000" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                                    </GridPane>
-                                    <CheckBox fx:id="supportsToolsCheckBox" text="Supports Tool Calling" selected="true" />
-                                    <CheckBox fx:id="defaultModelCheckBox" text="Set as Default Model" />
-                                    <HBox spacing="8.0">
-                                        <Region HBox.hgrow="ALWAYS" />
-                                        <Label fx:id="modelStatusLabel" text="" />
-                                        <Button text="Save Model" onAction="#handleSaveModel" />
-                                    </HBox>
-                                </VBox>
-                            </items>
-                        </SplitPane>
-                    </content>
-                </Tab>
-
-                <Tab text="Harnesses">
-                    <content>
-                        <SplitPane dividerPositions="0.34">
-                            <items>
-                                <VBox spacing="8.0">
-                                    <padding>
-                                        <Insets top="10.0" right="10.0" bottom="10.0" left="10.0" />
-                                    </padding>
-                                    <Label text="External Harnesses" styleClass="agent-title" />
-                                    <ListView fx:id="harnessesListView" VBox.vgrow="ALWAYS" />
-                                    <HBox spacing="6.0">
-                                        <Button text="New Harness" onAction="#handleNewHarness" />
-                                        <Button text="Delete" onAction="#handleDeleteHarness" />
-                                    </HBox>
-                                </VBox>
-                                <VBox spacing="10.0">
-                                    <padding>
-                                        <Insets top="14.0" right="14.0" bottom="14.0" left="14.0" />
-                                    </padding>
-                                    <Label text="Harness Configuration (e.g. OpenCode)" styleClass="agent-title" />
-                                    <GridPane hgap="10.0" vgap="10.0">
-                                        <Label text="Name:" GridPane.columnIndex="0" GridPane.rowIndex="0" />
-                                        <TextField fx:id="harnessNameField" promptText="e.g. OpenCode" GridPane.columnIndex="1" GridPane.rowIndex="0" prefWidth="280.0" />
-
-                                        <Label text="Type:" GridPane.columnIndex="0" GridPane.rowIndex="1" />
-                                        <ComboBox fx:id="harnessTypeComboBox" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity" />
-
-                                        <Label text="Command:" GridPane.columnIndex="0" GridPane.rowIndex="2" />
-                                        <TextField fx:id="harnessCommandField" promptText="e.g. opencode" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-
-                                        <Label text="Default Args:" GridPane.columnIndex="0" GridPane.rowIndex="3" />
-                                        <TextField fx:id="harnessArgsField" promptText="e.g. run" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-
-                                        <Label text="Working Dir:" GridPane.columnIndex="0" GridPane.rowIndex="4" />
-                                        <TextField fx:id="harnessWorkDirField" promptText="Optional (defaults to project dir)" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                    </GridPane>
-                                    <CheckBox fx:id="harnessEnabledCheckBox" text="Enabled" selected="true" />
-                                    <HBox spacing="8.0">
-                                        <Region HBox.hgrow="ALWAYS" />
-                                        <Label fx:id="harnessStatusLabel" text="" />
-                                        <Button text="Save Harness" onAction="#handleSaveHarness" />
-                                    </HBox>
-                                </VBox>
-                            </items>
-                        </SplitPane>
-                    </content>
-                </Tab>
-            </tabs>
+                        <Label text="Context Window:" GridPane.columnIndex="0" GridPane.rowIndex="5" />
+                        <TextField fx:id="contextWindowField" text="128000" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                        <Label text="Reasoning effort" GridPane.rowIndex="6" />
+                        <ComboBox fx:id="effort" GridPane.rowIndex="6" GridPane.columnIndex="1" maxWidth="Infinity" />
+                    </GridPane>
+                    <CheckBox fx:id="supportsToolsCheckBox" text="Supports Tool Calling" selected="true" />
+                    <CheckBox fx:id="defaultModelCheckBox" text="Set as Default Model" />
+                    <HBox spacing="8.0">
+                        <Region HBox.hgrow="ALWAYS" />
+                        <AgentButton fx:id="testModel" onAction="#handleTestModel" icon="fas-plug" hint="Test model connection" />
+                        <AgentButton onAction="#handleSaveModel" icon="fas-save" hint="Save model" />
+                    </HBox>
+                    <Label fx:id="modelStatusLabel" wrapText="true" />
+                </VBox>
+            </items>
+        </SplitPane>
+        </Tab>
+        <Tab text="SQL risk">
+            <VBox spacing="12" maxWidth="630">
+                <padding><Insets top="18" right="18" bottom="18" left="18" /></padding>
+                <Label text="Cloudflare Workers AI" styleClass="agent-title" />
+                <Label wrapText="true" text="Clef Flash receives SQL for risk checks. Common quoted values and comments are masked. Table names, column names and other SQL details may be sent. The stricter of the local and Cloudflare ratings applies." />
+                <Label fx:id="cloudSource" wrapText="true" />
+                <Separator />
+                <Label text="Account ID" />
+                <TextField fx:id="cloudAccount" promptText="32-character account ID" />
+                <Label text="API token" />
+                <PasswordField fx:id="cloudToken" promptText="Workers AI token" />
+                <Label text="Save both fields to override the defaults on this computer. Leave both blank to test the active credentials." wrapText="true" />
+                <HBox spacing="8">
+                    <AgentButton fx:id="testCloud" onAction="#testCloudflare" icon="fas-plug" hint="Test Cloudflare connection" />
+                    <AgentButton onAction="#saveCloudflare" icon="fas-save" hint="Save personal Cloudflare credentials" />
+                    <AgentButton onAction="#resetCloudflare" icon="fas-undo" hint="Remove personal credentials and use environment defaults" text="Use environment defaults" />
+                </HBox>
+                <Label fx:id="cloudStatus" wrapText="true" />
+            </VBox>
+        </Tab>
+        <Tab text="Web search">
+            <VBox spacing="12" maxWidth="630">
+                <padding><Insets top="18" right="18" bottom="18" left="18" /></padding>
+                <Label text="Keyless web search" styleClass="agent-title" />
+                <Label text="Web search is available by default for models that support tools. Review each query before sending it. Free providers may limit requests." wrapText="true" />
+                <ComboBox fx:id="searchEngine" maxWidth="Infinity" />
+                <Label fx:id="searchHelp" wrapText="true" />
+                <TextField fx:id="searchEndpoint" promptText="MCP endpoint" />
+                <TextField fx:id="searchTool" promptText="MCP search tool name" />
+                <HBox spacing="8">
+                    <AgentButton fx:id="testSearch" icon="fas-plug" hint="Check the connection and search tool" onAction="#testSearchProvider" />
+                    <AgentButton icon="fas-save" hint="Save web search provider" onAction="#saveSearchProvider" />
+                </HBox>
+                <Label fx:id="searchStatus" wrapText="true" />
+            </VBox>
+        </Tab>
         </TabPane>
     </center>
 </BorderPane>

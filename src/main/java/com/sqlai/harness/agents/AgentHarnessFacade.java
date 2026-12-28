@@ -2,20 +2,24 @@ package com.sqlai.harness.agents;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
-import com.sqlai.harness.events.HarnessEvent;
+import com.sqlai.harness.events.TimelineItem;
 import com.sqlai.harness.events.HarnessEventBus;
+import com.sqlai.harness.llm.CliModelDiscoveryService;
 import com.sqlai.harness.model.ConversationRecord;
 import com.sqlai.harness.model.HarnessConfig;
 import com.sqlai.harness.model.HarnessType;
 import com.sqlai.harness.model.MessageRecord;
 import com.sqlai.harness.model.MessageType;
 import com.sqlai.harness.model.ModelConfig;
+import com.sqlai.harness.model.ModelProviderType;
 import com.sqlai.harness.persistence.ConversationRepository;
 import com.sqlai.harness.persistence.HarnessRepository;
 import com.sqlai.harness.persistence.ModelRepository;
@@ -26,7 +30,8 @@ import com.sqlai.harness.policy.AgentMode;
 import com.sqlai.harness.policy.ApprovalPolicy;
 import com.sqlai.harness.policy.DefaultApprovalPolicy;
 import com.sqlai.harness.policy.SessionApprovalRegistry;
-import com.sqlai.harness.risk.JSqlParserRiskClassifier;
+import com.sqlai.harness.risk.ClefFlashRiskClassifier;
+import com.sqlai.harness.risk.CloudflareSettings;
 import com.sqlai.harness.tools.ToolExecutionContext;
 import com.sqlai.harness.tools.ToolRegistry;
 
@@ -36,6 +41,7 @@ import dev.langchain4j.data.message.UserMessage;
 
 public class AgentHarnessFacade {
 
+    private final CloudflareSettings cloudflare = new CloudflareSettings();
     private final ModelRepository modelRepository;
     private final HarnessRepository harnessRepository;
     private final ConversationRepository conversationRepository;
@@ -64,8 +70,20 @@ public class AgentHarnessFacade {
         this.conversationRepository = Objects.requireNonNull(conversationRepository);
         this.eventBus = Objects.requireNonNull(eventBus);
         this.sessionApprovalRegistry = new SessionApprovalRegistry();
-        ApprovalPolicy policy = new DefaultApprovalPolicy(new JSqlParserRiskClassifier(), sessionApprovalRegistry);
+        ApprovalPolicy policy = new DefaultApprovalPolicy(new ClefFlashRiskClassifier(cloudflare), sessionApprovalRegistry);
         this.harnessFactory = new HarnessFactory(ToolRegistry.createDefault(), policy, sessionApprovalRegistry);
+    }
+
+    public CloudflareSettings cloudflare() {
+        return cloudflare;
+    }
+
+    public void saveConversation(Path path, ConversationRecord conversation) {
+        conversationRepository.saveConversation(path, conversation);
+    }
+
+    public void deleteConversation(Path path, String id) {
+        conversationRepository.deleteConversation(path, id);
     }
 
     public HarnessEventBus getEventBus() {
@@ -78,6 +96,10 @@ public class AgentHarnessFacade {
 
     public ModelConfig saveModel(ModelConfig model) {
         return modelRepository.save(model);
+    }
+
+    public void deleteModels(List<String> ids) {
+        modelRepository.deleteByIds(ids);
     }
 
     public void deleteModel(String id) {
@@ -122,43 +144,48 @@ public class AgentHarnessFacade {
             String prompt,
             AgentMode mode,
             ModelConfig modelConfig,
+            ToolExecutionContext context,
+            ApprovalHandler approvalHandler
+    ) {
+        return sendMessage(projectDbPath, conversation, prompt, mode, modelConfig, builtInHarness(), context, approvalHandler);
+    }
+
+    public CompletableFuture<Void> sendMessage(
+            Path projectDbPath,
+            ConversationRecord conversation,
+            String prompt,
+            AgentMode mode,
+            ModelConfig modelConfig,
             HarnessConfig harnessConfig,
             ToolExecutionContext context,
             ApprovalHandler approvalHandler
     ) {
-        if (projectDbPath != null) {
-            conversationRepository.saveConversation(projectDbPath, conversation);
-            conversationRepository.appendMessage(projectDbPath, MessageRecord.of(conversation.conversationId(), MessageType.USER, prompt));
-        }
-
-        List<ChatMessage> history = loadChatHistory(projectDbPath, conversation.conversationId());
         AgentHarness harness = harnessFactory.create(harnessConfig);
-        runningHarness.set(harness);
-
-        AutoCloseable assistantPersister = eventBus.subscribe(HarnessEvent.AssistantCompleted.class, event -> {
-            if (event.conversationId().equals(conversation.conversationId()) && projectDbPath != null) {
-                conversationRepository.appendMessage(projectDbPath, MessageRecord.of(conversation.conversationId(), MessageType.ASSISTANT, event.fullText()));
+        if (!runningHarness.compareAndSet(null, harness)) {
+            return CompletableFuture.failedFuture(new IllegalStateException("An agent run is already in progress"));
+        }
+        return CompletableFuture.supplyAsync(() -> {
+            List<ChatMessage> history = loadChatHistory(projectDbPath, conversation.conversationId());
+            if (projectDbPath != null) {
+                conversationRepository.saveConversation(projectDbPath, conversation);
+                conversationRepository.appendMessage(projectDbPath, new TimelineItem.User(prompt, mode.getDisplayName()).save(conversation.conversationId()));
             }
-        });
-
-        AgentRunRequest request = new AgentRunRequest(
-                conversation.conversationId(),
-                prompt,
-                mode,
-                modelConfig,
-                harnessConfig,
-                history,
-                context,
-                approvalHandler
-        );
-
-        return harness.run(request, eventBus).whenComplete((v, ex) -> {
-            runningHarness.compareAndSet(harness, null);
-            try {
-                assistantPersister.close();
-            } catch (Exception ignored) {
-            }
-        });
+            return new AgentRunRequest(conversation.conversationId(), prompt, mode, modelConfig,
+                    harnessConfig, history, context, approvalHandler);
+        }).thenCompose(request -> {
+            var subscription = eventBus.subscribeTimeline((chat, item) -> {
+                if (conversation.conversationId().equals(chat) && projectDbPath != null) {
+                    conversationRepository.appendMessage(projectDbPath, item.save(chat));
+                }
+            });
+            return harness.run(request, eventBus).whenComplete((v, error) -> {
+                try {
+                    subscription.close();
+                } catch (Exception ex) {
+                    throw new IllegalStateException("Unable to close conversation listener", ex);
+                }
+            });
+        }).whenComplete((v, error) -> runningHarness.compareAndSet(harness, null));
     }
 
     public void cancelCurrentRun() {
@@ -170,6 +197,30 @@ public class AgentHarnessFacade {
 
     public void clearSessionApprovals() {
         sessionApprovalRegistry.clear();
+    }
+
+    public List<ModelConfig> discoverAndImportCliModels(ModelProviderType provider, String command) {
+        CliModelDiscoveryService discoveryService = new CliModelDiscoveryService();
+        List<ModelConfig> discovered = switch (provider) {
+            case ANTIGRAVITY -> discoveryService.discoverAntigravityModels(command);
+            case OPENCODE -> discoveryService.discoverOpenCodeModels(command);
+            default -> List.of();
+        };
+        if (discovered.isEmpty()) {
+            return List.of();
+        }
+        Set<String> existingKeys = new HashSet<>();
+        for (ModelConfig m : listModels()) {
+            existingKeys.add(m.getProvider().name() + "|" + m.getModelId().toLowerCase());
+        }
+        List<ModelConfig> toImport = new ArrayList<>();
+        for (ModelConfig candidate : discovered) {
+            String key = candidate.getProvider().name() + "|" + candidate.getModelId().toLowerCase();
+            if (existingKeys.add(key)) {
+                toImport.add(candidate);
+            }
+        }
+        return modelRepository.saveAll(toImport);
     }
 
     public static HarnessConfig builtInHarness() {
@@ -189,9 +240,10 @@ public class AgentHarnessFacade {
         }
         List<MessageRecord> records = conversationRepository.listMessages(projectDbPath, conversationId);
         List<ChatMessage> history = new ArrayList<>();
-        int lastIndex = Math.max(0, records.size() - 1);
-        for (int i = 0; i < lastIndex; i++) {
-            MessageRecord rec = records.get(i);
+        for (MessageRecord rec : records) {
+            if (rec.content() == null || rec.content().isBlank()) {
+                continue;
+            }
             if (rec.type() == MessageType.USER) {
                 history.add(UserMessage.from(rec.content()));
             } else if (rec.type() == MessageType.ASSISTANT) {

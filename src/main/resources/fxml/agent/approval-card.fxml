@@ -1,25 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.Button?>
+<?import com.sqlai.harness.ui.AgentButton?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TextArea?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox spacing="6.0" styleClass="approval-card" stylesheets="@../../styles/agent.css"
+<VBox fx:id="approvalRoot" minWidth="0" spacing="6.0" styleClass="approval-card" stylesheets="@../../styles/agent.css"
       xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.sqlai.harness.ui.ApprovalCardController">
-    <HBox alignment="CENTER_LEFT" spacing="8.0">
+    <FlowPane alignment="CENTER_LEFT" hgap="8.0" vgap="4.0">
         <Label fx:id="titleLabel" text="Approval Required" styleClass="approval-title" />
-        <Label fx:id="riskBadgeLabel" text="NEEDS_REVIEW" styleClass="msg-role-label" />
-    </HBox>
+        <Label fx:id="riskBadgeLabel" text="" styleClass="msg-role-label" />
+    </FlowPane>
     <Label fx:id="reasonsLabel" text="" wrapText="true" styleClass="msg-body-label" />
     <TextArea fx:id="payloadArea" editable="false" prefRowCount="4" wrapText="true" styleClass="approval-sql" />
-    <TextField fx:id="rejectReasonField" promptText="Optional rejection reason..." />
-    <HBox spacing="6.0">
-        <Button fx:id="approveOnceButton" text="Approve Once" onAction="#handleApproveOnce" />
-        <Button fx:id="approveSessionButton" text="Approve Session" onAction="#handleApproveSession" />
-        <Button fx:id="rejectButton" text="Reject" onAction="#handleReject" />
-    </HBox>
+    <Label fx:id="queryLabel" wrapText="true" styleClass="approval-title" />
+    <FlowPane hgap="6.0" vgap="4.0">
+        <AgentButton fx:id="approveOnceButton" onAction="#handleApproveOnce" icon="fas-check" hint="Approve only this action" text="Approve once" />
+        <AgentButton fx:id="rejectButton" onAction="#handleReject" icon="fas-times" hint="Reject this action" text="Reject" />
+    </FlowPane>
 </VBox>

@@ -56,4 +56,12 @@ class JSqlParserRiskClassifierTest {
         RiskAssessment assessment = classifier.classify("NOT VALID SQL @@@ ###");
         assertEquals(RiskLevel.DANGEROUS, assessment.level());
     }
+    @Test
+    void lockingReadsAndSideEffectsFailReadOnlyChecks() {
+        for (String sql : java.util.List.of("SELECT * FROM demo FOR UPDATE", "SELECT nextval('sample')",
+                "SELECT * FROM demo INTO OUTFILE 'sample.txt'", "EXPLAIN ANALYZE DELETE FROM demo",
+                "WITH modified AS (DELETE FROM demo RETURNING id) SELECT * FROM modified")) {
+            assertFalse(classifier.classify(sql).level() == RiskLevel.NORMAL, sql);
+        }
+    }
 }
