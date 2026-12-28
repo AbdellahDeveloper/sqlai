@@ -1,5 +1,9 @@
 package com.sqlai.harness.ui;
 
+import static com.sqlai.core.logging.LogCategory.MODEL;
+import static com.sqlai.core.logging.LogCategory.SEARCH;
+import static com.sqlai.core.logging.LogCategory.APPROVAL;
+
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -247,6 +251,11 @@ public class AgentSettingsController {
                         || model.getProvider() == ModelProviderType.ANTIGRAVITY)
                         ? error.getMessage() : "Test failed. Check endpoint, credentials and model ID.";
             }
+            if (error == null) {
+                MODEL.success("Model test passed", model.getProvider().toString());
+            } else {
+                MODEL.error("Model connection test failed", error);
+            }
             modelStatusLabel.setText(status);
         }));
     }
@@ -258,6 +267,7 @@ public class AgentSettingsController {
             return;
         }
         facade.saveModel(config);
+        MODEL.success("Model settings saved", config.getProvider().toString());
         editingModelId = config.getId();
         refreshLists();
         modelStatusLabel.setText("Saved (encrypted in index.db)");
@@ -287,8 +297,8 @@ public class AgentSettingsController {
         confirm.initOwner(modelsListView.getScene().getWindow());
         confirm.setTitle("Remove saved models");
         confirm.setHeaderText("Remove " + selected.size() + (selected.size() == 1 ? " saved model?" : " saved models?"));
-        var names = new TextArea(selected.stream().map(model -> model.getName() + " · " + model.getModelId()
-                + " (" + model.getProvider() + ")" + (model.isDefault() ? " · Default" : ""))
+        var names = new TextArea(selected.stream().map(model -> model.getName() + " - " + model.getModelId()
+                + " (" + model.getProvider() + ")" + (model.isDefault() ? " - Default" : ""))
                 .collect(java.util.stream.Collectors.joining("\n")));
         names.setEditable(false);
         names.setPrefRowCount(Math.min(selected.size() + 1, 10));
@@ -299,7 +309,9 @@ public class AgentSettingsController {
         }
         try {
             facade.deleteModels(ids);
+            MODEL.info("Removed saved models", "Count - " + ids.size());
         } catch (RuntimeException error) {
+            MODEL.error("Could not remove selected models", error);
             modelStatusLabel.setText("Could not remove the selected models.");
             return;
         }
@@ -334,6 +346,7 @@ public class AgentSettingsController {
         CompletableFuture.supplyAsync(() -> facade.discoverAndImportCliModels(provider, customCmd))
                 .whenComplete((imported, ex) -> Platform.runLater(() -> {
                     if (ex != null) {
+                        MODEL.error("Model discovery failed", ex);
                         modelStatusLabel.setText("Discovery failed: " + ex.getMessage());
                         return;
                     }
@@ -341,6 +354,7 @@ public class AgentSettingsController {
                     if (imported.isEmpty()) {
                         modelStatusLabel.setText("No new " + label + " models found");
                     } else {
+                        MODEL.success("Models imported", label + " - " + imported.size());
                         modelStatusLabel.setText("Imported " + imported.size() + " " + label + " model(s)");
                         if (onChanged != null) {
                             onChanged.run();
@@ -353,6 +367,7 @@ public class AgentSettingsController {
     private void saveSearchProvider() {
         try {
             web.save(searchEngine.getValue(), searchEndpoint.getText(), searchTool.getText());
+            SEARCH.success("Search provider saved");
             searchStatus.setText("Saved " + searchEngine.getValue());
         } catch (IllegalArgumentException e) {
             searchStatus.setText("Check the keyless MCP endpoint and tool name.");
@@ -369,8 +384,10 @@ public class AgentSettingsController {
         CompletableFuture.supplyAsync(() -> {
             try {
                 new McpSearchProvider(engine, url, tool).test();
+                SEARCH.success("Search tool available", engine.toString());
                 return engine + " search tool found. Search quotas may still apply.";
             } catch (Exception e) {
+                SEARCH.error("Search provider test failed", e);
                 return engine + " unavailable. Check the endpoint or local installation.";
             }
         }).thenAccept(status -> Platform.runLater(() -> {
@@ -387,6 +404,7 @@ public class AgentSettingsController {
             cloudSource.setText(settings.resolve().isEmpty() ? "No credentials configured. Local checks only."
                     : settings.hasOverride() ? "Using encrypted personal credentials" : "Using environment credentials");
         } catch (Exception e) {
+            APPROVAL.error("Could not load Clef Flash credentials", e);
             cloudSource.setText("Credentials unavailable. Replace or reset them.");
         }
     }
@@ -401,8 +419,10 @@ public class AgentSettingsController {
             facade.cloudflare().save(enteredCredentials());
             facade.clearSessionApprovals();
             refreshCloudflare();
+            APPROVAL.success("Personal Clef Flash settings saved");
             cloudStatus.setText("Personal credentials saved with encryption");
         } catch (Exception e) {
+            APPROVAL.error("Could not save Clef Flash credentials", e);
             cloudStatus.setText("Could not save credentials. Check both fields and storage permissions.");
         }
     }
@@ -413,8 +433,10 @@ public class AgentSettingsController {
             facade.cloudflare().reset();
             facade.clearSessionApprovals();
             refreshCloudflare();
+            APPROVAL.info("Personal Clef Flash settings removed");
             cloudStatus.setText("Personal credentials removed");
         } catch (Exception e) {
+            APPROVAL.error("Could not clear Clef Flash credentials", e);
             cloudStatus.setText("Could not clear saved credentials");
         }
     }
@@ -433,8 +455,11 @@ public class AgentSettingsController {
         cloudStatus.setText("Testing Clef Flash...");
         CompletableFuture.supplyAsync(() -> {
             try {
-                return "Connected. Clef Flash rated SELECT 1 as " + new ClefFlashRiskClassifier(facade.cloudflare()).check(pair, "SELECT 1");
+                var rating = new ClefFlashRiskClassifier(facade.cloudflare()).check(pair, "SELECT 1");
+                APPROVAL.success("Clef Flash connection test passed", "Risk rating - " + rating);
+                return "Connected. Clef Flash rated SELECT 1 as " + rating;
             } catch (Exception e) {
+                APPROVAL.error("Clef Flash connection test failed", e);
                 return "Test failed. Check the account, token, Workers AI access and network.";
             }
         }).thenAccept(status -> Platform.runLater(() -> {

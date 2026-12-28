@@ -1,5 +1,7 @@
 package com.sqlai;
 
+import static com.sqlai.core.logging.LogCategory.APPLICATION;
+
 import java.io.IOException;
 import com.sqlai.core.ui.constants.UiConstants;
 import javafx.application.Application;
@@ -19,6 +21,7 @@ public class SqlAiApplication extends Application {
         stage.setScene(scene);
         stage.setMaximized(true);
         stage.show();
+        APPLICATION.info("SQLAI started", "Java " + Runtime.version().feature());
     }
 
     public static void main(String[] args) {

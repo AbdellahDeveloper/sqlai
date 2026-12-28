@@ -1,5 +1,7 @@
 package com.sqlai.core.ui.components.tableview.view;
 
+import static com.sqlai.core.logging.LogCategory.TABLE;
+
 import com.sqlai.core.ui.components.tableview.command.*;
 import com.sqlai.core.ui.components.tableview.dialect.DatabaseDialectStrategy;
 import com.sqlai.core.ui.components.tableview.dialect.DialectStrategyFactory;
@@ -395,13 +397,16 @@ public class TableViewComponent extends BorderPane {
                 .offset(currentPage * pageSize)
                 .build();
 
-        service.fetchData(request, dialect).thenAcceptAsync(this::displayQueryResult, Platform::runLater)
+        service.fetchData(request, dialect).thenAcceptAsync(result -> {
+            displayQueryResult(result);
+            TABLE.success("Table data loaded", tableName + " - " + result.rows().size() + " rows - " + result.queryTimeMs() + " ms");
+        }, Platform::runLater)
                 .exceptionallyAsync(ex -> {
             Throwable root = unwrapException(ex);
             centerContainer.getChildren().setAll(activeStrategy.getViewNode());
             statusLabel.setText("Error: " + root.getMessage());
             updatePaginationButtons();
-            AlertNotificationService.getInstance().show(NotificationType.ERROR,
+            AlertNotificationService.getInstance().show(TABLE, NotificationType.ERROR,
                     "Failed to query table: " + root.getMessage(), root);
             return null;
         }, Platform::runLater);
@@ -604,17 +609,18 @@ public class TableViewComponent extends BorderPane {
     private void commitChanges() {
         try (Connection conn = connectionSupplier.getConnection()) {
             commandManager.commitAll(conn);
-            AlertNotificationService.getInstance().show(NotificationType.SUCCESS,
+            AlertNotificationService.getInstance().show(TABLE, NotificationType.SUCCESS,
                     "Changes saved to database successfully.");
             loadData();
         } catch (SQLException ex) {
-            AlertNotificationService.getInstance().show(NotificationType.ERROR,
+            AlertNotificationService.getInstance().show(TABLE, NotificationType.ERROR,
                     "Failed to save changes: " + ex.getMessage(), ex);
         }
     }
 
     private void revertChanges() {
         commandManager.rollbackAll();
+        TABLE.info("Pending table edits discarded", tableName);
         loadData();
     }
 
@@ -633,10 +639,10 @@ public class TableViewComponent extends BorderPane {
         if (file != null) {
             try {
                 Files.writeString(file.toPath(), exported, StandardCharsets.UTF_8);
-                AlertNotificationService.getInstance().show(NotificationType.SUCCESS,
+                AlertNotificationService.getInstance().show(TABLE, NotificationType.SUCCESS,
                         "Exported successfully to " + file.getName());
             } catch (IOException ex) {
-                AlertNotificationService.getInstance().show(NotificationType.ERROR,
+                AlertNotificationService.getInstance().show(TABLE, NotificationType.ERROR,
                         "Failed to export: " + ex.getMessage(), ex);
             }
         }

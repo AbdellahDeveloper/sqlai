@@ -56,17 +56,7 @@ public class HarnessEventBus {
 
     public void publish(HarnessEvent event) {
         Objects.requireNonNull(event, "Event cannot be null");
-        var logger = System.getLogger(HarnessEventBus.class.getName());
-        switch (event) {
-            case HarnessEvent.RunStarted start -> logger.log(System.Logger.Level.INFO, "Agent started in {0}", start.mode());
-            case HarnessEvent.ToolCallCompleted tool -> logger.log(System.Logger.Level.INFO,
-                    "Tool {0} status={1} duration={2}ms", tool.toolName().replaceAll("[^a-zA-Z0-9_]", ""), tool.status(), tool.durationMs());
-            case HarnessEvent.RunFinished end -> logger.log(System.Logger.Level.INFO,
-                    "Agent finished steps={0} cancelled={1}", end.stepsExecuted(), end.cancelled());
-            case HarnessEvent.AgentError error -> logger.log(System.Logger.Level.WARNING,
-                    "Agent error {0}", error.cause() == null ? "run limit" : error.cause().getClass().getSimpleName());
-            default -> { }
-        }
+        AgentLog.record(event);
         for (Consumer<HarnessEvent> listener : listeners) {
             listener.accept(event);
         }

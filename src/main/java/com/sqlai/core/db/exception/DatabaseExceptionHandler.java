@@ -1,5 +1,7 @@
 package com.sqlai.core.db.exception;
 
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+
 import java.sql.SQLException;
 
 import com.sqlai.core.ui.services.AlertNotificationService;
@@ -27,7 +29,7 @@ public class DatabaseExceptionHandler implements IDatabaseExceptionHandler {
     public void show(Exception e) {
         this.lastException = e;
         String message = getMessage(e);
-        AlertNotificationService.getInstance().show(NotificationType.ERROR, message, e);
+        AlertNotificationService.getInstance().showFailure(CONNECTION, "Could not connect to " + providerName, message, e);
     }
 
     @Override
@@ -35,7 +37,7 @@ public class DatabaseExceptionHandler implements IDatabaseExceptionHandler {
         if (this.lastException != null) {
             show(this.lastException);
         } else {
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(CONNECTION,
                 NotificationType.ERROR,
                 "An unexpected database error occurred on " + providerName + "."
             );

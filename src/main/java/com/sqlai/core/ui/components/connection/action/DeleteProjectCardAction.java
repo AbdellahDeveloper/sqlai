@@ -1,5 +1,7 @@
 package com.sqlai.core.ui.components.connection.action;
 
+import static com.sqlai.core.logging.LogCategory.PROJECT;
+
 import com.sqlai.core.project.service.DefaultProjectService;
 import com.sqlai.core.project.service.ProjectService;
 import com.sqlai.core.ui.services.AlertNotificationService;
@@ -59,7 +61,7 @@ public class DeleteProjectCardAction implements ProjectCardAction {
                     context.onCompleted().run();
                 }
             } catch (Exception e) {
-                AlertNotificationService.getInstance().show(
+                AlertNotificationService.getInstance().show(PROJECT,
                         NotificationType.ERROR,
                         "Failed to delete project: " + e.getMessage(),
                         e

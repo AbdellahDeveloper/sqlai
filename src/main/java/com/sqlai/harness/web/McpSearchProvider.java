@@ -15,8 +15,8 @@ public final class McpSearchProvider implements WebSearchProvider {
     public enum Engine {
         EXA("Exa", "web_search_exa", "https://mcp.exa.ai/mcp", "numResults"),
         TAVILY("Tavily", "tavily_search", "https://mcp.tavily.com/mcp/", "max_results"),
-        DUCKDUCKGO("DuckDuckGo · uvx", "search", "", "max_results"),
-        SEARXNG("SearXNG · local MCP", "searxng_web_search", "http://127.0.0.1:8080/mcp", ""),
+        DUCKDUCKGO("DuckDuckGo - uvx", "search", "", "max_results"),
+        SEARXNG("SearXNG - local MCP", "searxng_web_search", "http://127.0.0.1:8080/mcp", ""),
         CUSTOM("Custom keyless MCP", "search", "", "");
 
         public final String label;
@@ -65,7 +65,7 @@ public final class McpSearchProvider implements WebSearchProvider {
     }
 
     public String name() {
-        return engine.configurable() ? engine + " · " + endpoint + " · " + tool : engine.label;
+        return engine.configurable() ? engine + " - " + endpoint + " - " + tool : engine.label;
     }
 
     public void test() throws Exception {

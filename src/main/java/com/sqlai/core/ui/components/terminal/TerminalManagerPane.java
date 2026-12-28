@@ -1,5 +1,7 @@
 package com.sqlai.core.ui.components.terminal;
 
+import static com.sqlai.core.logging.LogCategory.TERMINAL;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -86,8 +88,10 @@ public class TerminalManagerPane extends SplitPane {
 
 		TerminalEntry entry = new TerminalEntry(defaultName, view, session);
 
-		session.onExit(how -> Platform.runLater(() ->
-				view.write("\r\n[process " + how + "]\r\n")));
+		session.onExit(how -> Platform.runLater(() -> {
+			TERMINAL.info("Shell exited", defaultName);
+			view.write("\r\n[process " + how + "]\r\n");
+		}));
 
 		view.setVisible(false);
 		view.setManaged(false);
@@ -95,6 +99,7 @@ public class TerminalManagerPane extends SplitPane {
 		entries.add(entry);
 
 		session.start();
+		TERMINAL.info("Terminal opened", defaultName);
 		terminalListView.getSelectionModel().select(entry);
 	}
 

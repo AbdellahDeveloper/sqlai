@@ -1,5 +1,7 @@
 package com.sqlai.harness.tools;
 
+import static com.sqlai.core.logging.LogCategory.SQL;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -80,8 +82,10 @@ final class SqlExecution {
                 } else if (implicit || context.confirmCommit(sql, affected)) {
                     context.checkCancelled();
                     connection.commit();
+                    SQL.success("Assistant changes committed", affected + " rows affected");
                 } else {
                     connection.rollback();
+                    SQL.warning("Assistant transaction rolled back", "Commit declined or cancelled");
                     return "Error: User declined commit. Transaction rolled back. Do not retry.";
                 }
                 if (result != null && context.getEditorBridge() != null) {
@@ -95,6 +99,7 @@ final class SqlExecution {
                 } catch (SQLException rollback) {
                     e.addSuppressed(rollback);
                 }
+                SQL.error(read ? "Assistant query failed" : "Assistant SQL change failed", e);
                 throw e;
             } finally {
                 context.clearActiveStatement();

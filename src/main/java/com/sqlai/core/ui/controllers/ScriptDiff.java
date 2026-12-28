@@ -1,5 +1,7 @@
 package com.sqlai.core.ui.controllers;
 
+import static com.sqlai.core.logging.LogCategory.FILE;
+
 import com.sqlai.harness.tools.ScriptReview.Change;
 import eu.mihosoft.monacofx.MonacoFX;
 import javafx.animation.KeyFrame;
@@ -56,6 +58,7 @@ final class ScriptDiff extends StackPane {
     }
 
     private void unavailable() {
+        FILE.error("Could not load the SQL comparison");
         getChildren().setAll(new Label("Could not load the SQL comparison."));
     }
 

@@ -1,5 +1,9 @@
 package com.sqlai.core.ui.controllers;
 
+import static com.sqlai.core.logging.LogCategory.PROJECT;
+
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.DatabaseRegistry;
 import com.sqlai.core.db.dto.ConnectionConfig;
@@ -138,7 +142,7 @@ public class ConnectDialogController {
     private void handleTestConnection(ActionEvent event) {
         DatabaseProvider provider = dbTypeComboBox != null ? dbTypeComboBox.getValue() : null;
         if (provider == null) {
-            AlertNotificationService.getInstance().show(NotificationType.WARNING, "Please select a database provider.");
+            AlertNotificationService.getInstance().show(CONNECTION, NotificationType.WARNING, "Please select a database provider.");
             return;
         }
 
@@ -158,7 +162,7 @@ public class ConnectDialogController {
         testTask.setOnFailed(e -> {
             setBusy(false);
             Throwable ex = testTask.getException();
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(CONNECTION,
                 NotificationType.ERROR,
                 "An unexpected error occurred while testing connection: " + (ex != null ? ex.getMessage() : "Unknown error"),
                 ex
@@ -174,7 +178,7 @@ public class ConnectDialogController {
     private void handleSubmit(ActionEvent event) {
         DatabaseProvider provider = dbTypeComboBox != null ? dbTypeComboBox.getValue() : null;
         if (provider == null) {
-            AlertNotificationService.getInstance().show(NotificationType.WARNING, "Please select a database provider.");
+            AlertNotificationService.getInstance().show(CONNECTION, NotificationType.WARNING, "Please select a database provider.");
             return;
         }
 
@@ -187,7 +191,7 @@ public class ConnectDialogController {
         }
 
         if (DefaultProjectService.getInstance().projectExists(rawName)) {
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(PROJECT,
                 NotificationType.WARNING,
                 "A project named '" + rawName + "' already exists. Please choose a unique name."
             );
@@ -219,7 +223,7 @@ public class ConnectDialogController {
                     }
                     closeDialog();
                 } catch (Exception ex) {
-                    AlertNotificationService.getInstance().show(
+                    AlertNotificationService.getInstance().show(PROJECT,
                         NotificationType.ERROR,
                         "Failed to save project: " + ex.getMessage(),
                         ex
@@ -231,7 +235,7 @@ public class ConnectDialogController {
         submitTask.setOnFailed(e -> {
             setBusy(false);
             Throwable ex = submitTask.getException();
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(CONNECTION,
                 NotificationType.ERROR,
                 "Failed to establish connection: " + (ex != null ? ex.getMessage() : "Unknown error"),
                 ex
@@ -248,7 +252,7 @@ public class ConnectDialogController {
         if (isUrl) {
             String url = connectionStringField != null ? connectionStringField.getText().trim() : "";
             if (url.isEmpty()) {
-                AlertNotificationService.getInstance().show(NotificationType.WARNING, "Please provide a valid connection string.");
+                AlertNotificationService.getInstance().show(CONNECTION, NotificationType.WARNING, "Please provide a valid connection string.");
                 return null;
             }
             return new ConnectionConfig(url);
@@ -263,7 +267,7 @@ public class ConnectDialogController {
                         ? Integer.parseInt(portField.getText().trim())
                         : (dbTypeComboBox != null && dbTypeComboBox.getValue() != null ? dbTypeComboBox.getValue().getDefaultPort() : 3306);
             } catch (NumberFormatException e) {
-                AlertNotificationService.getInstance().show(NotificationType.WARNING, "Port must be a valid numeric value.");
+                AlertNotificationService.getInstance().show(CONNECTION, NotificationType.WARNING, "Port must be a valid numeric value.");
                 return null;
             }
 

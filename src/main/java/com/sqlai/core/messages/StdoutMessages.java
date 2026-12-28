@@ -1,24 +1,26 @@
 package com.sqlai.core.messages;
 
+import com.sqlai.core.logging.LogCategory;
+
 public class StdoutMessages implements UserMessages {
 
     @Override
     public void info(String text) {
-        System.out.println("[INFO] " + text);
+        LogCategory.APPLICATION.info(text);
     }
 
     @Override
     public void success(String text) {
-        System.out.println("[OK] " + text);
+        LogCategory.APPLICATION.success(text);
     }
 
     @Override
     public void warning(String text) {
-        System.out.println("[ATTENTION] " + text);
+        LogCategory.APPLICATION.warning(text);
     }
 
     @Override
     public void error(String text) {
-        System.out.println("[ERREUR] " + text);
+        LogCategory.APPLICATION.error(text);
     }
 }

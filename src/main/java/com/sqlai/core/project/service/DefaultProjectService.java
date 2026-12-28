@@ -1,5 +1,7 @@
 package com.sqlai.core.project.service;
 
+import static com.sqlai.core.logging.LogCategory.PROJECT;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -74,7 +76,9 @@ public class DefaultProjectService implements ProjectService {
                     .connectionString(connectionConfig.getConnectionString());
         }
 
-        return repository.save(builder.build());
+        var project = repository.save(builder.build());
+        PROJECT.success("Project created", project.getName());
+        return project;
     }
 
     @Override
@@ -104,6 +108,7 @@ public class DefaultProjectService implements ProjectService {
             return;
         }
         repository.deleteByName(name.trim());
+        PROJECT.info("Project removed", name.trim());
     }
 
     @Override
