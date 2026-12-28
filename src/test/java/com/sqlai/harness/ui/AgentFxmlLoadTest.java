@@ -32,6 +32,32 @@ class AgentFxmlLoadTest {
     }
 
     @Test
+    void conversationPickerFiltersTitlesAndKeepsSelection() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var books = ConversationRecord.create("Book loans", "ACT", null, "agent");
+            var sales = ConversationRecord.create("Monthly sales", "PLAN", null, "agent");
+            var dialog = SearchPicker.create("Find conversation", "Search conversations by title",
+                    List.of(books, sales), sales, ConversationRecord::matchesSearch);
+            var pane = dialog.getDialogPane();
+            var search = (javafx.scene.control.TextField) pane.getContent().lookup(".text-field");
+            var list = (javafx.scene.control.ListView<?>) pane.getContent().lookup(".list-view");
+            var ok = pane.lookupButton(javafx.scene.control.ButtonType.OK);
+            assertTrue(list.getSelectionModel().getSelectedItem() == sales);
+            search.setText("  LOAN ");
+            assertTrue(list.getItems().equals(List.of(books)));
+            assertTrue(dialog.getResultConverter().call(javafx.scene.control.ButtonType.OK) == books);
+            search.setText("missing");
+            assertTrue(ok.isDisabled());
+            search.clear();
+            assertTrue(list.getItems().size() == 2 && !ok.isDisabled());
+            assertNull(dialog.getResultConverter().call(javafx.scene.control.ButtonType.CANCEL));
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
     void newPromptScrollsPastEarlierMessages() throws Exception {
         var done = new java.util.concurrent.CompletableFuture<Void>();
         Platform.runLater(() -> {
@@ -152,6 +178,7 @@ class AgentFxmlLoadTest {
             assertNull(root.lookup("#findModelButton"));
             root.layout();
             var selector = root.lookup("#conversationSelector");
+            assertTrue(selector instanceof AgentButton picker && picker.getText().equals("New Conversation"));
             var rename = root.lookup("#renameButton");
             assertTrue(selector.getParent() == rename.getParent());
             assertTrue(selector.getBoundsInParent().getMaxX() < rename.getBoundsInParent().getMinX());

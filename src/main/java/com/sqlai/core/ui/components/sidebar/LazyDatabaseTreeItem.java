@@ -37,7 +37,7 @@ public class LazyDatabaseTreeItem extends TreeItem<DatabaseTreeNode> {
     }
 
     public synchronized CompletableFuture<Void> ensureLoaded() {
-        if (childrenLoader == null || (loaded && loadFuture == null)) {
+        if (childrenLoader == null || (executor != null && executor.isShutdown()) || (loaded && loadFuture == null)) {
             return CompletableFuture.completedFuture(null);
         }
         if (loadFuture != null) {

@@ -58,7 +58,8 @@ import java.util.HashMap;
 public class AgentViewController {
 
     @FXML
-    private ComboBox<ConversationRecord> conversationSelector;
+    private Button conversationSelector;
+    private List<ConversationRecord> conversations = List.of();
 
     @FXML
     private ScrollPane messagesScrollPane;
@@ -157,12 +158,6 @@ public class AgentViewController {
             }
         });
 
-        conversationSelector.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, selected) -> {
-            if (selected != null && (currentConversation == null || !selected.conversationId().equals(currentConversation.conversationId()))) {
-                loadConversation(selected);
-            }
-        });
-
         subscribeToEvents();
         refreshSelectors();
         startNewConversationObject();
@@ -177,12 +172,17 @@ public class AgentViewController {
         promptInput.insertText(caret, prefix + references + suffix);
     }
 
+    public void shutdown() {
+        historyVersion++;
+        facade.cancelCurrentRun();
+    }
+
     public void setProjectContext(Project project, ConnectionConfig connectionConfig, EditorBridge editorBridge) {
         facade.cancelCurrentRun();
         startNewConversationObject();
         projectDbPath = null;
         projectRoot = null;
-        conversationSelector.getItems().clear();
+        conversations = List.of();
         this.project = project;
         this.connectionConfig = connectionConfig;
         this.editorBridge = editorBridge;
@@ -316,13 +316,13 @@ public class AgentViewController {
             handleOpenSettings();
             return;
         }
-        ModelSelectorPopover.show(modelSelector, cachedModels, selectedModel)
+        SearchPicker.show(modelSelector, "Find model", "Search models and providers", cachedModels, selectedModel, ModelConfig::matchesSearch)
                 .ifPresent(model -> selectModel(model.getId()));
     }
 
     @FXML
     private void handleRename() {
-        if (running || conversationSelector.getValue() == null) {
+        if (running || savedConversation() == null) {
             return;
         }
         var dialog = new TextInputDialog(currentConversation.title());
@@ -338,7 +338,7 @@ public class AgentViewController {
 
     @FXML
     private void handleDelete() {
-        if (running || conversationSelector.getValue() == null) {
+        if (running || savedConversation() == null) {
             return;
         }
         var dialog = new Alert(Alert.AlertType.CONFIRMATION, "Delete this conversation and its messages?",
@@ -358,14 +358,20 @@ public class AgentViewController {
                 currentConversation.createdAt());
     }
 
+    private ConversationRecord savedConversation() {
+        return conversations.stream().filter(chat -> active(chat.conversationId())).findFirst().orElse(null);
+    }
+
+    @FXML
+    private void findConversation() {
+        SearchPicker.show(conversationSelector, "Find conversation", "Search conversations by title",
+                        conversations, savedConversation(), ConversationRecord::matchesSearch)
+                .filter(chat -> !active(chat.conversationId()))
+                .ifPresent(this::loadConversation);
+    }
+
     private void refreshConversations() {
-        if (projectDbPath == null) {
-            return;
-        }
-        List<ConversationRecord> convs = facade.listConversations(projectDbPath);
-        conversationSelector.setItems(FXCollections.observableArrayList(convs));
-        convs.stream().filter(c -> c.conversationId().equals(currentConversation.conversationId()))
-                .findFirst().ifPresent(conversationSelector::setValue);
+        conversations = projectDbPath == null ? List.of() : facade.listConversations(projectDbPath);
         setRunningState(running);
     }
 
@@ -477,10 +483,10 @@ public class AgentViewController {
     private void startNewConversationObject() {
         facade.clearSessionApprovals();
         usageLabel.setText("");
-        setRunningState(running);
         AgentMode mode = modeSelector.getValue() != null ? modeSelector.getValue() : AgentMode.PLAN;
         String modelId = selectedModel != null ? selectedModel.getId() : null;
         currentConversation = ConversationRecord.create("New Chat", mode.name(), modelId, AgentHarnessFacade.builtInHarness().getId());
+        setRunningState(running);
         clearTimeline();
     }
 
@@ -503,8 +509,6 @@ public class AgentViewController {
 
     @FXML
     private void handleNewChat() {
-        conversationSelector.setValue(null);
-        conversationSelector.getSelectionModel().clearSelection();
         startNewConversationObject();
     }
 
@@ -526,9 +530,9 @@ public class AgentViewController {
         if (currentConversation == null) {
             startNewConversationObject();
         }
-        String title = conversationSelector.getValue() == null
+        String title = savedConversation() == null
                 ? prompt.strip().lines().findFirst().orElse("New chat") : currentConversation.title();
-        if (conversationSelector.getValue() == null && title.length() > 40) {
+        if (savedConversation() == null && title.length() > 40) {
             title = title.substring(0, 40) + "...";
         }
         currentConversation = updatedConversation(title);
@@ -767,6 +771,8 @@ public class AgentViewController {
         if (earlier != null) {
             earlier.setDisable(running);
         }
+        boolean saved = savedConversation() != null;
+        conversationSelector.setText(saved || running ? currentConversation.title() : "New Conversation");
         conversationSelector.setDisable(running);
         newChatButton.setDisable(running);
         settingsButton.setDisable(running);
@@ -774,8 +780,8 @@ public class AgentViewController {
         modeSelector.setDisable(running);
         databaseSelector.setDisable(running);
         approvalSelector.setDisable(running);
-        renameButton.setDisable(running || conversationSelector.getValue() == null);
-        deleteButton.setDisable(running || conversationSelector.getValue() == null);
+        renameButton.setDisable(running || !saved);
+        deleteButton.setDisable(running || !saved);
         sendButton.setVisible(!running);
         sendButton.setManaged(!running);
         cancelButton.setDisable(false);

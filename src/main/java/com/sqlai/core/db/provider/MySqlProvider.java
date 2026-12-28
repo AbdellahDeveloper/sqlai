@@ -19,6 +19,11 @@ import com.sqlai.core.ui.services.NotificationType;
 
 public class MySqlProvider implements DatabaseProvider {
 
+    @Override
+    public void shutdown() {
+        com.mysql.cj.jdbc.AbandonedConnectionCleanupThread.checkedShutdown();
+    }
+
     private final IDatabaseExceptionHandler exceptionHandler = new MySqlDatabaseExceptionHandler();
 
     @Override

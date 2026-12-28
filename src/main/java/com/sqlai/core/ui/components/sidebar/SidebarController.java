@@ -1,5 +1,6 @@
 package com.sqlai.core.ui.components.sidebar;
 
+import com.sqlai.core.db.ConnectionScope;
 import static com.sqlai.core.logging.LogCategory.FILE;
 import static com.sqlai.core.logging.LogCategory.SCHEMA;
 import static com.sqlai.core.logging.LogCategory.CONNECTION;
@@ -140,6 +141,7 @@ public class SidebarController {
     private boolean dbExpanded = true;
     private boolean scriptsExpanded = true;
 
+    private final ConnectionScope connections = new ConnectionScope();
     private final ExecutorService backgroundExecutor = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "sidebar-metadata-worker");
         t.setDaemon(true);
@@ -547,7 +549,7 @@ public class SidebarController {
 
             CompletableFuture.supplyAsync(() -> {
                 try {
-                    Connection conn = provider.createConnection(config);
+                    Connection conn = connections.track(provider.createConnection(config)).connection();
                     var repository = MetadataRepository.forProvider(provider, conn);
                     CONNECTION.success("Connected to " + provider.getDisplayName(), project.getName());
                     return repository;
@@ -555,10 +557,9 @@ public class SidebarController {
                     CONNECTION.error("Could not open the database explorer", e);
                     return null;
                 }
-            }).thenAcceptAsync(repo -> {
-                if (repo != null) {
-                    this.databaseProvider = provider;
-                    setMetadataRepository(repo, project.getDatabaseName());
+            }, backgroundExecutor).thenAcceptAsync(repo -> {
+                if (repo != null && !backgroundExecutor.isShutdown()) {
+                    setMetadataRepository(provider, repo, project.getDatabaseName());
                 }
             }, Platform::runLater);
         }
@@ -1561,6 +1562,7 @@ public class SidebarController {
 
     public void shutdown() {
         backgroundExecutor.shutdownNow();
+        connections.close();
     }
 
     public void copySelectedScripts() {

@@ -1,5 +1,6 @@
 package com.sqlai.core.ui.controllers;
 
+import com.sqlai.core.db.ConnectionScope;
 import static com.sqlai.core.logging.LogCategory.PROJECT;
 import static com.sqlai.core.logging.LogCategory.SQL;
 import static com.sqlai.core.logging.LogCategory.SCHEMA;
@@ -80,7 +81,23 @@ import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 
-public class WorkspaceController {
+public class WorkspaceController implements AutoCloseable {
+	private final ConnectionScope connections = new ConnectionScope();
+	private volatile boolean closed;
+
+	@Override
+	public void close() {
+		if (closed) return;
+		closed = true;
+		if (agentViewController != null) agentViewController.shutdown();
+		if (sidebarViewController != null) sidebarViewController.shutdown();
+		tableTabPane.getTabs().clear();
+		if (terminalManagerPane != null) terminalManagerPane.closeAll();
+		workers.shutdownNow();
+		connections.close();
+		autoSaveExecutor.close();
+	}
+
 
 	@FXML
 	private TabPane navigatorPane;
@@ -203,6 +220,13 @@ public class WorkspaceController {
 		sqlEditorSplitPane.setOrientation(Orientation.VERTICAL);
 		sqlEditorSplitPane.getItems().add(scriptTabPane);
 		sqlEditorTab.setContent(sqlEditorSplitPane);
+		tableTabPane.getTabs().addListener((ListChangeListener<Tab>) change -> {
+			while (change.next()) {
+				for (Tab tab : change.getRemoved()) {
+					if (tab.getContent() instanceof TableViewComponent viewer) viewer.close();
+				}
+			}
+		});
 		tableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
 		tableViewTab.setContent(tableTabPane);
 		runButton.setOnAction(e -> {
@@ -362,12 +386,12 @@ public class WorkspaceController {
 				? precedingUseDb
 				: project.getDatabaseName();
 
-		Thread thread = new Thread(() -> {
+		workers.execute(() -> {
 			SQL.info("Executing SQL", provider.getDisplayName());
-			try (Connection connection = provider.createScriptConnection(config);
-					Statement jdbcStatement = connection.createStatement()) {
+			try (var lease = connections.track(provider.createScriptConnection(config));
+					Statement jdbcStatement = lease.connection().createStatement()) {
 				if (useDefaultDb && dbToUse != null && !dbToUse.isBlank()) {
-					provider.selectDatabase(connection, dbToUse);
+					provider.selectDatabase(lease.connection(), dbToUse);
 				}
 				long startTime = System.currentTimeMillis();
 				long queryStart = System.currentTimeMillis();
@@ -391,17 +415,17 @@ public class WorkspaceController {
 						+ affected + " rows affected - " + (System.currentTimeMillis() - startTime) + " ms");
 				QueryResult resultToShow = lastResult;
 				Platform.runLater(() -> {
+					if (closed) return;
 					refreshCompletionMetadata();
 					if (resultToShow != null) {
 						openResultTab(resultToShow);
 					}
 				});
 			} catch (SQLException ex) {
+				if (closed) return;
 				AlertNotificationService.getInstance().showFailure(SQL, "SQL execution failed", ex.getMessage(), ex);
 			}
-		}, "sql-run-thread");
-		thread.setDaemon(true);
-		thread.start();
+		});
 	}
 
 	private ConnectionConfig buildConfig() {
@@ -412,6 +436,7 @@ public class WorkspaceController {
 	}
 
 	public void refreshCompletionMetadata() {
+		if (closed) return;
 		if (project == null) {
 			return;
 		}
@@ -421,14 +446,15 @@ public class WorkspaceController {
 		}
 		ConnectionConfig config = buildConfig();
 
-		Thread thread = new Thread(() -> {
-			try (Connection connection = provider.createConnection(config)) {
-				MetadataRepository repo = provider.getMetadataRepository(connection);
+		workers.execute(() -> {
+			try (var lease = connections.track(provider.createConnection(config))) {
+				MetadataRepository repo = provider.getMetadataRepository(lease.connection());
 				Map<String, List<String>> schema = repo.getCompletionSchema();
 				Map<String, List<String>> databases = repo.getCompletionDatabases();
 
 				SCHEMA.success("Completion metadata refreshed", schema.size() + " objects - " + databases.size() + " namespaces");
 				Platform.runLater(() -> {
+					if (closed) return;
 					cachedSchema = schema;
 					cachedDatabases = databases;
 					for (SqlCompletionProvider cp : completionProviders) {
@@ -437,14 +463,14 @@ public class WorkspaceController {
 					}
 				});
 			} catch (SQLException ex) {
+				if (closed) return;
 				AlertNotificationService.getInstance().showFailure(SCHEMA, "Could not load completion metadata", ex.getMessage(), ex);
 			}
-		}, "sql-metadata-thread");
-		thread.setDaemon(true);
-		thread.start();
+		});
 	}
 
 	public void openTableTab(Table table) {
+		if (closed) return;
 		if (table == null || table.name() == null || table.name().isBlank()) {
 			return;
 		}
@@ -674,6 +700,7 @@ public class WorkspaceController {
 	}
 
 	private void scheduleAutoSave(Path path, String text) {
+		if (closed) return;
 		cancelPendingSave(path);
 		ScheduledFuture<?> task = autoSaveExecutor.schedule(() -> {
 			try {
@@ -686,6 +713,7 @@ public class WorkspaceController {
 	}
 
 	private void saveImmediately(Path path, String text) {
+		if (closed) return;
 		cancelPendingSave(path);
 		autoSaveExecutor.execute(() -> saveScript(path, text, true));
 	}

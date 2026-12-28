@@ -21,6 +21,8 @@ public interface DatabaseProvider {
 
     Connection createConnection(ConnectionConfig config) throws SQLException;
 
+    default void shutdown() {}
+
     String readOnlyTransactionSql();
 
     boolean commitsDdlImmediately();

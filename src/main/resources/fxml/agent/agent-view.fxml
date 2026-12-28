@@ -26,7 +26,8 @@
                 <AgentButton fx:id="settingsButton" onAction="#handleOpenSettings" icon="fas-cog" hint="Agent settings" />
             </HBox>
             <HBox alignment="CENTER_LEFT" spacing="6.0">
-                <ComboBox fx:id="conversationSelector" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="New Conversation" />
+                <AgentButton fx:id="conversationSelector" onAction="#findConversation" text="New Conversation" icon="fas-comments"
+                             hint="Search and select a conversation" alignment="CENTER_LEFT" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS" />
                 <AgentButton fx:id="renameButton" onAction="#handleRename" icon="fas-pen" hint="Rename conversation" />
             </HBox>
         </VBox>

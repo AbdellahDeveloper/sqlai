@@ -38,7 +38,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-public class TableViewComponent extends BorderPane {
+public class TableViewComponent extends BorderPane implements AutoCloseable {
+    private boolean closed;
 
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -380,8 +381,16 @@ public class TableViewComponent extends BorderPane {
         updatePaginationButtons();
     }
 
+    @Override
+    public void close() {
+        closed = true;
+        if (service != null) {
+            service.close();
+        }
+    }
+
     public void loadData() {
-        if (readOnlyResult || service == null) {
+        if (closed || readOnlyResult || service == null) {
             return;
         }
         centerContainer.getChildren().setAll(loadingIndicator);
@@ -398,10 +407,12 @@ public class TableViewComponent extends BorderPane {
                 .build();
 
         service.fetchData(request, dialect).thenAcceptAsync(result -> {
+            if (closed) return;
             displayQueryResult(result);
             TABLE.success("Table data loaded", tableName + " - " + result.rows().size() + " rows - " + result.queryTimeMs() + " ms");
         }, Platform::runLater)
                 .exceptionallyAsync(ex -> {
+            if (closed) return null;
             Throwable root = unwrapException(ex);
             centerContainer.getChildren().setAll(activeStrategy.getViewNode());
             statusLabel.setText("Error: " + root.getMessage());
