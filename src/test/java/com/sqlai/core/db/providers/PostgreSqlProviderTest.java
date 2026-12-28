@@ -22,10 +22,10 @@ import com.sqlai.core.db.provider.PostgreSqlProvider;
 class PostgreSqlProviderTest {
 
     private static final String HOST = "localhost";
-    private static final int PORT = 5432;
+    private static final int PORT = Integer.parseInt(System.getenv().getOrDefault("SQLAI_TEST_POSTGRESQL_PORT", "5432"));
     private static final String DATABASE = "sqlai_db";
     private static final String USERNAME = "sqlai";
-    private static final String PASSWORD = "sqlai";
+    private static final String PASSWORD = System.getenv().getOrDefault("SQLAI_TEST_DB_PASSWORD", "sqlai");
 
     private PostgreSqlProvider provider;
 
@@ -86,7 +86,7 @@ class PostgreSqlProviderTest {
     void testCreateConnectionWithConnectionString() throws SQLException {
         ensureDatabaseReachable();
 
-        String connectionUrl = "jdbc:postgresql://" + HOST + ":" + PORT + "/" + DATABASE;
+        String connectionUrl = "jdbc:postgresql://" + HOST + ":" + PORT + "/" + DATABASE + "?user=" + USERNAME + "&password=" + PASSWORD;
         ConnectionConfig config = new ConnectionConfig(connectionUrl);
         try (Connection connection = provider.createConnection(config)) {
             assertNotNull(connection, "Connection should not be null");

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import com.sqlai.harness.ui.AgentButton?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane stylesheets="@../../styles/agent.css"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.sqlai.harness.ui.AgentViewController">
+    <top>
+        <VBox spacing="6.0" styleClass="agent-header">
+            <HBox alignment="CENTER_LEFT" spacing="6.0">
+                <FontIcon iconLiteral="fas-robot" iconSize="14" />
+                <Label text="Agent" styleClass="agent-title" />
+                <Region HBox.hgrow="ALWAYS" />
+                <AgentButton fx:id="deleteButton" onAction="#handleDelete" icon="fas-trash" hint="Delete conversation" />
+                <AgentButton fx:id="newChatButton" onAction="#handleNewChat" icon="fas-plus" hint="New conversation" />
+                <AgentButton fx:id="settingsButton" onAction="#handleOpenSettings" icon="fas-cog" hint="Agent settings" />
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="6.0">
+                <ComboBox fx:id="conversationSelector" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS" promptText="New Conversation" />
+                <AgentButton fx:id="renameButton" onAction="#handleRename" icon="fas-pen" hint="Rename conversation" />
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <ScrollPane fx:id="messagesScrollPane" fitToWidth="true" hbarPolicy="NEVER" minWidth="0" styleClass="agent-scroll">
+            <content>
+                <VBox fx:id="messagesContainer" minWidth="0" styleClass="agent-messages" />
+            </content>
+        </ScrollPane>
+    </center>
+
+    <bottom>
+        <VBox spacing="6.0">
+            <padding>
+                <Insets top="8.0" right="8.0" bottom="8.0" left="8.0" />
+            </padding>
+            <VBox spacing="6.0" styleClass="composer-card">
+                <ComboBox fx:id="databaseSelector" editable="true" promptText="Database" accessibleText="Active database" maxWidth="Infinity" minWidth="0" />
+                <ScrollPane fx:id="reviewScroll" visible="false" managed="false" fitToWidth="true" maxHeight="150" hbarPolicy="NEVER">
+                    <content><VBox fx:id="reviewRows" spacing="4" minWidth="0" /></content>
+                </ScrollPane>
+                <TextArea fx:id="promptInput" prefRowCount="3" wrapText="true"
+                          promptText="Ask anything about your database... (Enter to send, Shift+Enter for newline)" />
+                <AgentButton fx:id="modelSelector" onAction="#findModel" text="Select model" icon="fas-robot"
+                             hint="Search and select a model" alignment="CENTER_LEFT" minWidth="0" maxWidth="Infinity" />
+                <HBox alignment="CENTER_LEFT" spacing="6.0">
+                    <ComboBox fx:id="modeSelector" prefWidth="90.0" />
+                    <ComboBox fx:id="approvalSelector" accessibleText="Tool approval policy" minWidth="100" prefWidth="240" />
+                    <Label fx:id="usageLabel" accessibleText="Context window usage" alignment="CENTER_RIGHT" textAlignment="RIGHT"
+                           minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="agent-usage" />
+                    <AgentButton fx:id="sendButton" onAction="#handleSend" icon="fas-arrow-up" hint="Send message (Enter)" />
+                    <AgentButton fx:id="cancelButton" onAction="#handleCancel" visible="false" managed="false" icon="fas-stop" hint="Stop generation" />
+                </HBox>
+            </VBox>
+        </VBox>
+    </bottom>
+</BorderPane>
