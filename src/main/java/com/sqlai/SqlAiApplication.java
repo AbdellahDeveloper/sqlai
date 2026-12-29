@@ -6,6 +6,7 @@ import java.io.IOException;
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.DatabaseRegistry;
 import com.sqlai.core.ui.constants.UiConstants;
+import com.sqlai.core.ui.services.ApplicationIcon;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -16,6 +17,7 @@ public class SqlAiApplication extends Application {
 
     @Override
     public void start(Stage stage) throws IOException {
+        ApplicationIcon.install(stage);
         Parent root = FXMLLoader.load(getClass().getResource("/fxml/connection-view.fxml"));
         Scene scene = new Scene(root, UiConstants.DEFAULT_SCENE_WIDTH, UiConstants.DEFAULT_SCENE_HEIGHT);
 
