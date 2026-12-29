@@ -29,6 +29,7 @@ class AgentFxmlLoadTest {
             });
         } catch (IllegalStateException ignored) {
         }
+        Platform.setImplicitExit(false);
     }
 
     @Test

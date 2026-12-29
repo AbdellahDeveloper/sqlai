@@ -33,8 +33,12 @@
 
     <repositories>
         <repository>
+            <id>central</id>
+            <url>https://repo.maven.apache.org/maven2</url>
+        </repository>
+        <repository>
             <id>terminalfx-repo</id>
-            <url>https://github.com/javaterminal/TerminalFX/raw/master/releases</url>
+            <url>https://raw.githubusercontent.com/javaterminal/TerminalFX/8f04fdc41da71d019af7c065e4e8be2919ae27e7/releases</url>
         </repository>
     </repositories>
 
