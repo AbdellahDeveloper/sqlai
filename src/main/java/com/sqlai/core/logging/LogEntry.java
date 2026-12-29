@@ -10,7 +10,7 @@ public record LogEntry(Instant timestamp, Logger.Level level, LogCategory catego
     private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")
             .withZone(ZoneId.systemDefault());
     private static final Pattern PRIVATE = Pattern.compile(
-            "(?i)(?:jdbc:|https?://)\\S+|(?:bearer\\s+|(?:password|passwd|pwd|token|secret|api[_ -]?key|authorization)[\"']?\\s*[:=]\\s*).*$|(?:cfut_|sk-|ghp_)[\\w-]{8,}");
+            "(?i)(?:jdbc:|https?://)\\S+|(?:bearer\\s+|(?:password|passwd|pwd|token|secret|api[_ -]?key|authorization)[\"']?\\s*[:=]\\s*).*$|(?:cfut_|ak_|sk-|ghp_)[\\w-]{8,}");
 
     public LogEntry {
         message = clean(message);

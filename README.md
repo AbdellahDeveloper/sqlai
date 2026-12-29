@@ -11,7 +11,13 @@ mvn compile exec:java
 
 ## Version portable Windows x64
 
-Dans GitHub Actions, ouvrez **Windows ZIP** et téléchargez `SQLAI-windows-x64.zip`. Vous pouvez joindre ce fichier directement à une release. Extrayez tout le dossier avant de lancer `SQLAI\SQLAI.exe`. Java est inclus.
+La compilation Windows se lance uniquement à la demande.
+
+1. Dans **Actions → Windows ZIP → Run workflow**, choisissez la branche à distribuer, puis cliquez sur **Run workflow**.
+2. Une fois la compilation terminée, ouvrez son résumé et téléchargez `SQLAI-windows-x64.zip` dans **Artifacts**.
+3. Dans **Releases**, créez ou modifiez la release du même commit, joignez le ZIP tel quel et publiez la release.
+
+Pour utiliser SQLAI, extrayez tout le dossier avant de lancer `SQLAI\SQLAI.exe`. Java est inclus.
 
 Pour créer la même archive en local avec le JDK 26 et Maven, lancez `./package-windows.ps1` dans PowerShell. Le résultat se trouve dans `target/windows`. Pour une nouvelle compilation, choisissez un dossier vide avec `-Destination target/windows-2`.
 
@@ -25,13 +31,13 @@ Par défaut, SQLAI utilise `http://localhost:11434` sans clé. Pour un autre ser
 
 ## Essai de l’assistant IA
 
-Le modèle **DeepSeek V4.1 Flash - FreePI (Free)** permet de tester l’assistant sans créer de compte dans la version de démonstration. Les modèles personnels enregistrés dans les paramètres sont prioritaires. Le quota gratuit est partagé et peut être épuisé.
+**DeepSeek V4.1 Flash - FreePI (Free)** est sélectionné au premier lancement, depuis les sources comme dans le ZIP Windows. Ce modèle intégré apparaît dans le sélecteur et dans **Agent settings → Models**. Un modèle personnel défini par défaut reste prioritaire. Le quota gratuit est partagé et peut être épuisé.
 
 FreePI reçoit les messages et les résultats des outils transmis au modèle. Cloudflare Clef Flash reçoit les requêtes SQL pour évaluer leur risque après un masquage partiel des valeurs. Utilisez des données de test sans informations confidentielles.
 
-Pour un lancement local, configurez `FREEPI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` dans le fichier `.env` à la racine. Les identifiants Cloudflare personnels définis dans les paramètres restent prioritaires.
+Pour utiliser vos propres identifiants localement, configurez `FREEPI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` dans le fichier `.env` à la racine. Les identifiants Cloudflare personnels définis dans les paramètres restent prioritaires.
 
-La commande `mvn clean package` exclut les clés du JAR. La commande `mvn -Pshared-demo clean package` produit `target/demo/sqlai-shared-demo.jar` avec les trois identifiants du fichier `.env`. **Toute personne ayant accès à cette version peut extraire les clés.** Réservez ce profil aux identifiants de démonstration destinés à être partagés.
+**Les identifiants de démonstration dans `src/main/resources/sqlai-demo.properties` sont lisibles dans les sources, le JAR et le ZIP Windows.** N’y placez aucune clé personnelle. Le profil facultatif `mvn -Pshared-demo clean package` remplace ces identifiants par ceux du fichier `.env` dans `target/demo/sqlai-shared-demo.jar`. Utilisez ce profil uniquement avec des clés destinées au partage.
 
 ## Methode de Travail
 - Always pull before starting work

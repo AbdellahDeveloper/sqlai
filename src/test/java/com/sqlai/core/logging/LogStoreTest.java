@@ -37,6 +37,8 @@ class LogStoreTest {
         assertFalse(entry.matches(LogCategory.AGENT, null, ""));
         assertFalse(entry.matches(null, Logger.Level.INFO, "query"));
         assertFalse(entry.summary().contains("private"));
+        assertFalse(new LogEntry(Instant.now(), Logger.Level.ERROR, LogCategory.MODEL,
+                "Invalid key ak_private123", "").summary().contains("private"));
         assertFalse(new LogEntry(Instant.now(), Logger.Level.INFO, LogCategory.MODEL,
                 "Authorization: Bearer private", "api_key=private").summary().contains("private"));
         String diagnostic = Logger.diagnostic(new SQLException("secret query", "42000", 456));

@@ -214,6 +214,9 @@
                     <resource>
                         <directory>src/main/resources</directory>
                         <filtering>false</filtering>
+                        <excludes>
+                            <exclude>sqlai-demo.properties</exclude>
+                        </excludes>
                     </resource>
                     <resource>
                         <directory>src/demo</directory>

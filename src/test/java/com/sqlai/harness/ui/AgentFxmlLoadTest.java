@@ -33,6 +33,39 @@ class AgentFxmlLoadTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void builtInModelIsVisibleAndProtectedFromBulkRemoval() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-settings-dialog.fxml"));
+            loader.load();
+            AgentSettingsController controller = loader.getController();
+            var demo = com.sqlai.harness.model.ModelConfig.builder().id("builtin-freepi").modelId("deepseek")
+                    .name("FreePI").isDefault(true).apiKey("demo-test").build();
+            var personal = demo.toBuilder().id("personal").isDefault(false).name("Personal").build();
+            controller.setFacade(new com.sqlai.harness.agents.AgentHarnessFacade() {
+                @Override
+                public List<com.sqlai.harness.model.ModelConfig> availableModels() {
+                    return List.of(demo, personal);
+                }
+            }, null);
+            var fields = loader.getNamespace();
+            var list = (javafx.scene.control.ListView<com.sqlai.harness.model.ModelConfig>) fields.get("modelsListView");
+            assertTrue(list.getSelectionModel().getSelectedItem() == demo);
+            assertTrue(((javafx.scene.control.PasswordField) fields.get("apiKeyField")).getText().isEmpty());
+            assertTrue(!((Parent) fields.get("modelForm")).isVisible());
+            var select = (javafx.scene.control.Button) fields.get("selectVisible");
+            select.fire();
+            assertTrue(((javafx.scene.control.Button) fields.get("removeChecked")).getText().equals("(1)"));
+            ((javafx.scene.control.TextField) fields.get("modelSearch")).setText("FreePI");
+            assertTrue(list.getItems().equals(List.of(demo)));
+            assertTrue(select.isDisabled());
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
     void conversationPickerFiltersTitlesAndKeepsSelection() throws Exception {
         var task = new java.util.concurrent.FutureTask<Void>(() -> {
             var books = ConversationRecord.create("Book loans", "ACT", null, "agent");
