@@ -1,5 +1,10 @@
 package com.sqlai.harness.ui;
 
+import static com.sqlai.core.logging.LogCategory.FILE;
+import static com.sqlai.core.logging.LogCategory.AGENT;
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+import static com.sqlai.core.logging.LogCategory.SCHEMA;
+
 import com.sqlai.harness.policy.ApprovalMode;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -53,7 +58,8 @@ import java.util.HashMap;
 public class AgentViewController {
 
     @FXML
-    private ComboBox<ConversationRecord> conversationSelector;
+    private Button conversationSelector;
+    private List<ConversationRecord> conversations = List.of();
 
     @FXML
     private ScrollPane messagesScrollPane;
@@ -100,6 +106,7 @@ public class AgentViewController {
     private ConversationRecord currentConversation;
     private MessageItemController streamingAssistantController;
     private boolean scrollScheduled;
+    private boolean sentMessagePendingLayout;
     private int historyVersion;
     private boolean restoring;
     private Button earlier;
@@ -138,6 +145,7 @@ public class AgentViewController {
                 insertReferences(SqlScripts.references(projectRoot, event.getDragboard().getFiles()));
                 event.setDropCompleted(true);
             } catch (IllegalStateException | IllegalArgumentException | SecurityException ex) {
+                FILE.warning("Script reference rejected", "Choose SQL files or folders inside SQL Scripts");
                 event.setDropCompleted(false);
                 Platform.runLater(() -> new Alert(Alert.AlertType.WARNING,
                         "Drop only .sql files or folders inside this project's SQL Scripts folder.").show());
@@ -147,12 +155,6 @@ public class AgentViewController {
             if (event.getCode() == KeyCode.ENTER && !event.isShiftDown()) {
                 event.consume();
                 handleSend();
-            }
-        });
-
-        conversationSelector.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, selected) -> {
-            if (selected != null && (currentConversation == null || !selected.conversationId().equals(currentConversation.conversationId()))) {
-                loadConversation(selected);
             }
         });
 
@@ -170,12 +172,17 @@ public class AgentViewController {
         promptInput.insertText(caret, prefix + references + suffix);
     }
 
+    public void shutdown() {
+        historyVersion++;
+        facade.cancelCurrentRun();
+    }
+
     public void setProjectContext(Project project, ConnectionConfig connectionConfig, EditorBridge editorBridge) {
         facade.cancelCurrentRun();
         startNewConversationObject();
         projectDbPath = null;
         projectRoot = null;
-        conversationSelector.getItems().clear();
+        conversations = List.of();
         this.project = project;
         this.connectionConfig = connectionConfig;
         this.editorBridge = editorBridge;
@@ -228,6 +235,7 @@ public class AgentViewController {
                     try {
                         editorBridge.resolve(change, accept);
                     } catch (IOException | RuntimeException ex) {
+                        FILE.error("Could not resolve " + change.name(), ex);
                         errors.add(change.name() + " — " + ex.getMessage());
                     }
                 }
@@ -262,6 +270,7 @@ public class AgentViewController {
                 try {
                     choices = repo.listDatabases(false);
                 } catch (java.sql.SQLException denied) {
+                    SCHEMA.error("Could not list databases", denied);
                     choices = List.of();
                 }
                 var available = choices;
@@ -278,6 +287,7 @@ public class AgentViewController {
                     databaseSelector.getEditor().setText(selected == null ? "" : selected);
                 });
             } catch (java.sql.SQLException e) {
+                CONNECTION.error("Could not discover the default database", e);
                 Platform.runLater(() -> {
                     if (connectionConfig == config) {
                         databaseSelector.setPromptText("Enter database name");
@@ -306,13 +316,13 @@ public class AgentViewController {
             handleOpenSettings();
             return;
         }
-        ModelSelectorPopover.show(modelSelector, cachedModels, selectedModel)
+        SearchPicker.show(modelSelector, "Find model", "Search models and providers", cachedModels, selectedModel, ModelConfig::matchesSearch)
                 .ifPresent(model -> selectModel(model.getId()));
     }
 
     @FXML
     private void handleRename() {
-        if (running || conversationSelector.getValue() == null) {
+        if (running || savedConversation() == null) {
             return;
         }
         var dialog = new TextInputDialog(currentConversation.title());
@@ -328,7 +338,7 @@ public class AgentViewController {
 
     @FXML
     private void handleDelete() {
-        if (running || conversationSelector.getValue() == null) {
+        if (running || savedConversation() == null) {
             return;
         }
         var dialog = new Alert(Alert.AlertType.CONFIRMATION, "Delete this conversation and its messages?",
@@ -336,6 +346,7 @@ public class AgentViewController {
         dialog.initOwner(sendButton.getScene().getWindow());
         if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
             facade.deleteConversation(projectDbPath, currentConversation.conversationId());
+            AGENT.info("Conversation deleted");
             handleNewChat();
             refreshConversations();
         }
@@ -347,14 +358,20 @@ public class AgentViewController {
                 currentConversation.createdAt());
     }
 
+    private ConversationRecord savedConversation() {
+        return conversations.stream().filter(chat -> active(chat.conversationId())).findFirst().orElse(null);
+    }
+
+    @FXML
+    private void findConversation() {
+        SearchPicker.show(conversationSelector, "Find conversation", "Search conversations by title",
+                        conversations, savedConversation(), ConversationRecord::matchesSearch)
+                .filter(chat -> !active(chat.conversationId()))
+                .ifPresent(this::loadConversation);
+    }
+
     private void refreshConversations() {
-        if (projectDbPath == null) {
-            return;
-        }
-        List<ConversationRecord> convs = facade.listConversations(projectDbPath);
-        conversationSelector.setItems(FXCollections.observableArrayList(convs));
-        convs.stream().filter(c -> c.conversationId().equals(currentConversation.conversationId()))
-                .findFirst().ifPresent(conversationSelector::setValue);
+        conversations = projectDbPath == null ? List.of() : facade.listConversations(projectDbPath);
         setRunningState(running);
     }
 
@@ -382,6 +399,7 @@ public class AgentViewController {
                     }
                     messagesContainer.getChildren().clear();
                     if (error != null) {
+                        AGENT.error("Could not load conversation", error);
                         messagesContainer.getChildren().add(new Label("Could not load conversation"));
                         restoring = false;
                         sendButton.setDisable(false);
@@ -465,14 +483,15 @@ public class AgentViewController {
     private void startNewConversationObject() {
         facade.clearSessionApprovals();
         usageLabel.setText("");
-        setRunningState(running);
         AgentMode mode = modeSelector.getValue() != null ? modeSelector.getValue() : AgentMode.PLAN;
         String modelId = selectedModel != null ? selectedModel.getId() : null;
         currentConversation = ConversationRecord.create("New Chat", mode.name(), modelId, AgentHarnessFacade.builtInHarness().getId());
+        setRunningState(running);
         clearTimeline();
     }
 
     private void clearTimeline() {
+        sentMessagePendingLayout = false;
         historyVersion++;
         earlier = null;
         restoring = false;
@@ -490,8 +509,6 @@ public class AgentViewController {
 
     @FXML
     private void handleNewChat() {
-        conversationSelector.setValue(null);
-        conversationSelector.getSelectionModel().clearSelection();
         startNewConversationObject();
     }
 
@@ -513,9 +530,9 @@ public class AgentViewController {
         if (currentConversation == null) {
             startNewConversationObject();
         }
-        String title = conversationSelector.getValue() == null
+        String title = savedConversation() == null
                 ? prompt.strip().lines().findFirst().orElse("New chat") : currentConversation.title();
-        if (conversationSelector.getValue() == null && title.length() > 40) {
+        if (savedConversation() == null && title.length() > 40) {
             title = title.substring(0, 40) + "...";
         }
         currentConversation = updatedConversation(title);
@@ -544,6 +561,7 @@ public class AgentViewController {
         ).whenComplete((v, ex) -> Platform.runLater(() -> {
             setRunningState(false);
             if (ex != null) {
+                AGENT.error("Could not save or run the message", ex);
                 render(new TimelineItem.Error("Could not save or run this message"));
                 stopTools();
             }
@@ -575,6 +593,7 @@ public class AgentViewController {
             stage.setScene(new Scene(root));
             stage.showAndWait();
         } catch (IOException e) {
+            AGENT.error("Could not open assistant settings", e);
             addMessageCard("System", "Error", "Failed to open settings: " + e.getMessage(), "msg-card-error");
         }
     }
@@ -596,7 +615,7 @@ public class AgentViewController {
     }
 
     private void stopTools() {
-        toolCards.values().forEach(pane -> pane.setText(pane.getText().replace(" · Running", " · Stopped")));
+        toolCards.values().forEach(pane -> pane.setText(pane.getText().replace(" - Running", " - Stopped")));
         toolCards.clear();
     }
 
@@ -608,6 +627,7 @@ public class AgentViewController {
                 stopTools();
                 resetTurn();
                 addMessageCard("You", user.mode(), user.text(), "msg-card-user");
+                sentMessagePendingLayout = !restoring;
             }
             case TimelineItem.Assistant text -> {
                 if (!text.text().isBlank() || !text.sources().isEmpty() || streamingAssistantController != null) {
@@ -629,7 +649,7 @@ public class AgentViewController {
                 details.setEditable(false);
                 details.setWrapText(true);
                 details.setPrefRowCount(6);
-                var pane = new TitledPane(call.name() + " · Running", details);
+                var pane = new TitledPane(call.name() + " - Running", details);
                 pane.setMinWidth(0);
                 pane.setExpanded(false);
                 toolCards.put(call.id(), pane);
@@ -651,7 +671,7 @@ public class AgentViewController {
             case TimelineItem.Finished end -> {
                 stopTools();
                 String status = end.cancelled() ? "Cancelled" : failed ? "Failed" : "Done";
-                messagesContainer.getChildren().add(new Label(status + " · " + end.steps() + (end.steps() == 1 ? " step" : " steps")));
+                messagesContainer.getChildren().add(new Label(status + " - " + end.steps() + (end.steps() == 1 ? " step" : " steps")));
             }
         }
         streamingAssistantController = null;
@@ -679,7 +699,7 @@ public class AgentViewController {
         }));
         facade.getEventBus().subscribe(HarnessEvent.ContextCompacted.class, event -> Platform.runLater(() -> {
             if (active(event.conversationId())) {
-                updateProgress("Context compacted · Generating...");
+                updateProgress("Context compacted - Generating...");
             }
         }));
     }
@@ -688,10 +708,10 @@ public class AgentViewController {
         String status = switch (event.status()) {
             case REJECTED -> "Rejected";
             case CANCELLED -> "Cancelled";
-            case DONE -> "Done · " + event.duration() + " ms";
-            case FAILED -> "Failed · " + event.duration() + " ms";
+            case DONE -> "Done - " + event.duration() + " ms";
+            case FAILED -> "Failed - " + event.duration() + " ms";
         };
-        pane.setText(event.name() + " · " + status);
+        pane.setText(event.name() + " - " + status);
         if (event.status() == HarnessEvent.ToolStatus.REJECTED || event.status() == HarnessEvent.ToolStatus.CANCELLED) {
             pane.setExpanded(false);
             return;
@@ -751,6 +771,8 @@ public class AgentViewController {
         if (earlier != null) {
             earlier.setDisable(running);
         }
+        boolean saved = savedConversation() != null;
+        conversationSelector.setText(saved || running ? currentConversation.title() : "New Conversation");
         conversationSelector.setDisable(running);
         newChatButton.setDisable(running);
         settingsButton.setDisable(running);
@@ -758,8 +780,8 @@ public class AgentViewController {
         modeSelector.setDisable(running);
         databaseSelector.setDisable(running);
         approvalSelector.setDisable(running);
-        renameButton.setDisable(running || conversationSelector.getValue() == null);
-        deleteButton.setDisable(running || conversationSelector.getValue() == null);
+        renameButton.setDisable(running || !saved);
+        deleteButton.setDisable(running || !saved);
         sendButton.setVisible(!running);
         sendButton.setManaged(!running);
         cancelButton.setDisable(false);
@@ -772,7 +794,15 @@ public class AgentViewController {
             scrollScheduled = true;
             Platform.runLater(() -> {
                 scrollScheduled = false;
-                messagesScrollPane.setVvalue(1.0);
+                if (restoring) {
+                    return;
+                }
+                if (sentMessagePendingLayout) {
+                    sentMessagePendingLayout = false;
+                    messagesScrollPane.applyCss();
+                    messagesScrollPane.layout();
+                }
+                messagesScrollPane.setVvalue(messagesScrollPane.getVmax());
             });
         }
     }

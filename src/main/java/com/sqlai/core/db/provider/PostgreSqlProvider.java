@@ -1,5 +1,7 @@
 package com.sqlai.core.db.provider;
 
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -93,7 +95,7 @@ public class PostgreSqlProvider implements DatabaseProvider {
         long startTime = System.currentTimeMillis();
         try (Connection connection = createConnection(config)) {
             long latency = System.currentTimeMillis() - startTime;
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(CONNECTION,
                     NotificationType.SUCCESS,
                     "Successfully connected to PostgreSQL database in " + latency + " ms.");
             return true;

@@ -29,6 +29,69 @@ class AgentFxmlLoadTest {
             });
         } catch (IllegalStateException ignored) {
         }
+        Platform.setImplicitExit(false);
+    }
+
+    @Test
+    void conversationPickerFiltersTitlesAndKeepsSelection() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var books = ConversationRecord.create("Book loans", "ACT", null, "agent");
+            var sales = ConversationRecord.create("Monthly sales", "PLAN", null, "agent");
+            var dialog = SearchPicker.create("Find conversation", "Search conversations by title",
+                    List.of(books, sales), sales, ConversationRecord::matchesSearch);
+            var pane = dialog.getDialogPane();
+            var search = (javafx.scene.control.TextField) pane.getContent().lookup(".text-field");
+            var list = (javafx.scene.control.ListView<?>) pane.getContent().lookup(".list-view");
+            var ok = pane.lookupButton(javafx.scene.control.ButtonType.OK);
+            assertTrue(list.getSelectionModel().getSelectedItem() == sales);
+            search.setText("  LOAN ");
+            assertTrue(list.getItems().equals(List.of(books)));
+            assertTrue(dialog.getResultConverter().call(javafx.scene.control.ButtonType.OK) == books);
+            search.setText("missing");
+            assertTrue(ok.isDisabled());
+            search.clear();
+            assertTrue(list.getItems().size() == 2 && !ok.isDisabled());
+            assertNull(dialog.getResultConverter().call(javafx.scene.control.ButtonType.CANCEL));
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(15, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void newPromptScrollsPastEarlierMessages() throws Exception {
+        var done = new java.util.concurrent.CompletableFuture<Void>();
+        Platform.runLater(() -> {
+            try {
+                var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-view.fxml"));
+                Parent root = loader.load();
+                new javafx.scene.Scene(root, 480, 560);
+                AgentViewController controller = loader.getController();
+                var pane = (javafx.scene.control.ScrollPane) loader.getNamespace().get("messagesScrollPane");
+                var rows = (javafx.scene.layout.VBox) pane.getContent();
+                rows.getChildren().add(new javafx.scene.control.Label("Earlier message\n".repeat(80)));
+                root.applyCss();
+                root.layout();
+                assertTrue(rows.getHeight() > pane.getViewportBounds().getHeight());
+                pane.setVvalue(pane.getVmin());
+                controller.render(new TimelineItem.User("Latest prompt", "Act"));
+                Platform.runLater(() -> {
+                    try {
+                        root.layout();
+                        assertTrue(pane.getVvalue() == pane.getVmax());
+                        var last = rows.getChildren().getLast();
+                        assertTrue(last.localToScene(last.getBoundsInLocal()).getMaxY()
+                                <= pane.localToScene(pane.getBoundsInLocal()).getMaxY() + 1);
+                        done.complete(null);
+                    } catch (Throwable error) {
+                        done.completeExceptionally(error);
+                    }
+                });
+            } catch (Throwable error) {
+                done.completeExceptionally(error);
+            }
+        });
+        done.get(15, TimeUnit.SECONDS);
     }
 
     @Test
@@ -116,6 +179,7 @@ class AgentFxmlLoadTest {
             assertNull(root.lookup("#findModelButton"));
             root.layout();
             var selector = root.lookup("#conversationSelector");
+            assertTrue(selector instanceof AgentButton picker && picker.getText().equals("New Conversation"));
             var rename = root.lookup("#renameButton");
             assertTrue(selector.getParent() == rename.getParent());
             assertTrue(selector.getBoundsInParent().getMaxX() < rename.getBoundsInParent().getMinX());
@@ -137,7 +201,7 @@ class AgentFxmlLoadTest {
         var task = new java.util.concurrent.FutureTask<Void>(() -> {
             var messages = new javafx.scene.layout.VBox();
             var details = new javafx.scene.control.TextArea("query");
-            var tool = new javafx.scene.control.TitledPane("web_search · Running", details);
+            var tool = new javafx.scene.control.TitledPane("web_search - Running", details);
             messages.getChildren().add(tool);
             for (String button : java.util.List.of("#approveOnceButton", "#rejectButton")) {
                 var loader = new FXMLLoader(getClass().getResource("/fxml/agent/approval-card.fxml"));
@@ -154,7 +218,7 @@ class AgentFxmlLoadTest {
             }
             AgentViewController.renderToolResult(tool, new com.sqlai.harness.events.TimelineItem.Result(
                     "call", "web_search", "internal rejection", com.sqlai.harness.events.HarnessEvent.ToolStatus.REJECTED, 10));
-            assertTrue(tool.getText().equals("web_search · Rejected"));
+            assertTrue(tool.getText().equals("web_search - Rejected"));
             assertTrue(!tool.isExpanded() && details.getText().equals("query"));
             return null;
         });
@@ -193,11 +257,11 @@ class AgentFxmlLoadTest {
             assertTrue(!rows.get(3).lookup("#roleLabel").isManaged());
             assertTrue(!rows.get(5).lookup("#roleLabel").isVisible());
             var rejected = (javafx.scene.control.TitledPane) rows.get(2);
-            assertTrue(rejected.getText().equals("web_search · Rejected") && !rejected.isExpanded());
+            assertTrue(rejected.getText().equals("web_search - Rejected") && !rejected.isExpanded());
             var completed = (javafx.scene.control.TitledPane) rows.get(4);
-            assertTrue(completed.getText().equals("web_search · Done · 20 ms"));
+            assertTrue(completed.getText().equals("web_search - Done - 20 ms"));
             assertTrue(((javafx.scene.control.TextArea) completed.getContent()).getText().equals("Arguments\nsecond\n\nResult\ndocs"));
-            assertTrue(((javafx.scene.control.Label) rows.getLast()).getText().equals("Done · 3 steps"));
+            assertTrue(((javafx.scene.control.Label) rows.getLast()).getText().equals("Done - 3 steps"));
             return null;
         });
         Platform.runLater(task);

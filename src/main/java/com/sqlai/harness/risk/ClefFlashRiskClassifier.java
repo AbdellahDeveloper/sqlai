@@ -1,5 +1,7 @@
 package com.sqlai.harness.risk;
 
+import static com.sqlai.core.logging.LogCategory.APPROVAL;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -87,6 +89,7 @@ public final class ClefFlashRiskClassifier implements RiskClassifier {
             Thread.currentThread().interrupt();
             throw new java.util.concurrent.CancellationException();
         } catch (IOException | RuntimeException e) {
+            APPROVAL.warning("Clef Flash unavailable", "Using local SQL risk checks");
             reasons.add("Clef Flash unavailable. Local checks applied and writes require individual approval.");
             return new RiskAssessment(base.level() == RiskLevel.NORMAL ? RiskLevel.NORMAL : RiskLevel.DANGEROUS,
                     reasons, base.affectedTables());

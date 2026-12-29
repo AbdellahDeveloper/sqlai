@@ -1,5 +1,6 @@
 package com.sqlai.core.ui.components.tableview.service;
 
+import com.sqlai.core.db.ConnectionScope;
 import com.sqlai.core.ui.components.tableview.dialect.DatabaseDialectStrategy;
 import com.sqlai.core.ui.components.tableview.model.*;
 
@@ -12,7 +13,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class TableDataService {
+public class TableDataService implements AutoCloseable {
+    private final ConnectionScope connections = new ConnectionScope();
 
     private final ConnectionSupplier connectionSupplier;
     private final ExecutorService executor = Executors.newFixedThreadPool(2, r -> {
@@ -25,9 +27,17 @@ public class TableDataService {
         this.connectionSupplier = connectionSupplier;
     }
 
+    @Override
+    public void close() {
+        executor.shutdown();
+        connections.close();
+    }
+
     public CompletableFuture<QueryResult> fetchData(DataQueryRequest request, DatabaseDialectStrategy dialect) {
         return CompletableFuture.supplyAsync(() -> {
-            try (Connection conn = connectionSupplier.getConnection()) {
+            if (executor.isShutdown()) throw new java.util.concurrent.CancellationException();
+            try (var lease = connections.track(connectionSupplier.getConnection())) {
+                Connection conn = lease.connection();
                 Set<String> pkNames = getPrimaryKeyNames(conn, request.getSchemaName(), request.getTableName());
 
                 long startTime = System.currentTimeMillis();

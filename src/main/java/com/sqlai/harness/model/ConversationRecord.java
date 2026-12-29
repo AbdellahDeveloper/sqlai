@@ -11,6 +11,11 @@ public record ConversationRecord(
         String harnessId,
         Instant createdAt
 ) {
+    public boolean matchesSearch(String query) {
+        return query == null || query.isBlank()
+                || title.toLowerCase(java.util.Locale.ROOT).contains(query.strip().toLowerCase(java.util.Locale.ROOT));
+    }
+
     @Override
     public String toString() {
         return title;

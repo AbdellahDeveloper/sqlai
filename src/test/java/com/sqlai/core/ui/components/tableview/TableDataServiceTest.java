@@ -19,12 +19,11 @@ class TableDataServiceTest {
     @Test
     void testFetchDataWithQualifiedSchemaAndPrimaryKeys() throws Exception {
         try (Connection setupConn = DriverManager.getConnection("jdbc:sqlite:file:tabledataservice_test?mode=memory&cache=shared");
-             Statement stmt = setupConn.createStatement()) {
+             Statement stmt = setupConn.createStatement();
+             TableDataService service = new TableDataService(() ->
+                     DriverManager.getConnection("jdbc:sqlite:file:tabledataservice_test?mode=memory&cache=shared"))) {
             stmt.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT)");
             stmt.execute("INSERT INTO items (id, name) VALUES (1, 'alpha'), (2, 'beta')");
-
-            TableDataService service = new TableDataService(() ->
-                    DriverManager.getConnection("jdbc:sqlite:file:tabledataservice_test?mode=memory&cache=shared"));
 
             DataQueryRequest request = DataQueryRequest.builder()
                     .tableName("items")
@@ -40,6 +39,22 @@ class TableDataServiceTest {
             assertTrue(result.columns().get(0).isPrimaryKey());
             assertFalse(result.columns().get(1).isPrimaryKey());
         }
+    }
+
+    @Test
+    void closingServiceStopsWorkerAndRejectsFurtherQueries() throws Exception {
+        var worker = new java.util.concurrent.atomic.AtomicReference<Thread>();
+        var service = new TableDataService(() -> {
+            worker.set(Thread.currentThread());
+            return DriverManager.getConnection("jdbc:sqlite::memory:");
+        });
+        var request = DataQueryRequest.builder().tableName("sqlite_master").limit(10).build();
+        var dialect = new DefaultDialectStrategy();
+        try (service) {
+            service.fetchData(request, dialect).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        assertTrue(worker.get().join(java.time.Duration.ofSeconds(2)));
+        assertThrows(java.util.concurrent.RejectedExecutionException.class, () -> service.fetchData(request, dialect));
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.sqlai.core.ui.controllers;
 
+import static com.sqlai.core.logging.LogCategory.PROJECT;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -122,7 +124,7 @@ public class ConnectionController {
 			addCard(card, controller);
 			return controller;
 		} catch (IOException e) {
-			e.printStackTrace();
+			PROJECT.error("Could not load the project card", e);
 			return null;
 		}
 	}

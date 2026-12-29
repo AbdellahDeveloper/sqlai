@@ -1,5 +1,11 @@
 package com.sqlai.core.ui.controllers;
 
+import com.sqlai.core.db.ConnectionScope;
+import static com.sqlai.core.logging.LogCategory.PROJECT;
+import static com.sqlai.core.logging.LogCategory.SQL;
+import static com.sqlai.core.logging.LogCategory.SCHEMA;
+import static com.sqlai.core.logging.LogCategory.FILE;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -75,7 +81,23 @@ import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 
-public class WorkspaceController {
+public class WorkspaceController implements AutoCloseable {
+	private final ConnectionScope connections = new ConnectionScope();
+	private volatile boolean closed;
+
+	@Override
+	public void close() {
+		if (closed) return;
+		closed = true;
+		if (agentViewController != null) agentViewController.shutdown();
+		if (sidebarViewController != null) sidebarViewController.shutdown();
+		tableTabPane.getTabs().clear();
+		if (terminalManagerPane != null) terminalManagerPane.closeAll();
+		workers.shutdownNow();
+		connections.close();
+		autoSaveExecutor.close();
+	}
+
 
 	@FXML
 	private TabPane navigatorPane;
@@ -198,6 +220,13 @@ public class WorkspaceController {
 		sqlEditorSplitPane.setOrientation(Orientation.VERTICAL);
 		sqlEditorSplitPane.getItems().add(scriptTabPane);
 		sqlEditorTab.setContent(sqlEditorSplitPane);
+		tableTabPane.getTabs().addListener((ListChangeListener<Tab>) change -> {
+			while (change.next()) {
+				for (Tab tab : change.getRemoved()) {
+					if (tab.getContent() instanceof TableViewComponent viewer) viewer.close();
+				}
+			}
+		});
 		tableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
 		tableViewTab.setContent(tableTabPane);
 		runButton.setOnAction(e -> {
@@ -328,6 +357,9 @@ public class WorkspaceController {
 
 	public void setProject(Project project) {
 		this.project = project;
+		if (project != null) {
+			PROJECT.info("Workspace opened", project.getName() + " - " + project.getDbType());
+		}
 		refreshCompletionMetadata();
 	}
 
@@ -354,38 +386,46 @@ public class WorkspaceController {
 				? precedingUseDb
 				: project.getDatabaseName();
 
-		Thread thread = new Thread(() -> {
-			try (Connection connection = provider.createScriptConnection(config);
-					Statement jdbcStatement = connection.createStatement()) {
+		workers.execute(() -> {
+			SQL.info("Executing SQL", provider.getDisplayName());
+			try (var lease = connections.track(provider.createScriptConnection(config));
+					Statement jdbcStatement = lease.connection().createStatement()) {
 				if (useDefaultDb && dbToUse != null && !dbToUse.isBlank()) {
-					provider.selectDatabase(connection, dbToUse);
+					provider.selectDatabase(lease.connection(), dbToUse);
 				}
 				long startTime = System.currentTimeMillis();
 				long queryStart = System.currentTimeMillis();
 				boolean hasResultSet = jdbcStatement.execute(script);
 				long queryTime = System.currentTimeMillis() - queryStart;
+				long affected = 0;
+				long returned = 0;
 				QueryResult lastResult = null;
 				while (hasResultSet || jdbcStatement.getUpdateCount() != -1) {
 					if (hasResultSet) {
 						try (ResultSet rs = jdbcStatement.getResultSet()) {
 							lastResult = TableDataService.readResultSet(rs, Set.of(), queryTime, startTime);
+							returned += lastResult.rows().size();
 						}
+					} else {
+						affected += jdbcStatement.getUpdateCount();
 					}
 					hasResultSet = jdbcStatement.getMoreResults();
 				}
+				SQL.success("SQL execution completed", provider.getDisplayName() + " - " + returned + " rows returned - "
+						+ affected + " rows affected - " + (System.currentTimeMillis() - startTime) + " ms");
 				QueryResult resultToShow = lastResult;
 				Platform.runLater(() -> {
+					if (closed) return;
 					refreshCompletionMetadata();
 					if (resultToShow != null) {
 						openResultTab(resultToShow);
 					}
 				});
 			} catch (SQLException ex) {
-				AlertNotificationService.getInstance().show(NotificationType.ERROR, ex.getMessage(), ex);
+				if (closed) return;
+				AlertNotificationService.getInstance().showFailure(SQL, "SQL execution failed", ex.getMessage(), ex);
 			}
-		}, "sql-run-thread");
-		thread.setDaemon(true);
-		thread.start();
+		});
 	}
 
 	private ConnectionConfig buildConfig() {
@@ -396,6 +436,7 @@ public class WorkspaceController {
 	}
 
 	public void refreshCompletionMetadata() {
+		if (closed) return;
 		if (project == null) {
 			return;
 		}
@@ -405,13 +446,15 @@ public class WorkspaceController {
 		}
 		ConnectionConfig config = buildConfig();
 
-		Thread thread = new Thread(() -> {
-			try (Connection connection = provider.createConnection(config)) {
-				MetadataRepository repo = provider.getMetadataRepository(connection);
+		workers.execute(() -> {
+			try (var lease = connections.track(provider.createConnection(config))) {
+				MetadataRepository repo = provider.getMetadataRepository(lease.connection());
 				Map<String, List<String>> schema = repo.getCompletionSchema();
 				Map<String, List<String>> databases = repo.getCompletionDatabases();
 
+				SCHEMA.success("Completion metadata refreshed", schema.size() + " objects - " + databases.size() + " namespaces");
 				Platform.runLater(() -> {
+					if (closed) return;
 					cachedSchema = schema;
 					cachedDatabases = databases;
 					for (SqlCompletionProvider cp : completionProviders) {
@@ -420,14 +463,14 @@ public class WorkspaceController {
 					}
 				});
 			} catch (SQLException ex) {
-				AlertNotificationService.getInstance().show(NotificationType.ERROR, ex.getMessage(), ex);
+				if (closed) return;
+				AlertNotificationService.getInstance().showFailure(SCHEMA, "Could not load completion metadata", ex.getMessage(), ex);
 			}
-		}, "sql-metadata-thread");
-		thread.setDaemon(true);
-		thread.start();
+		});
 	}
 
 	public void openTableTab(Table table) {
+		if (closed) return;
 		if (table == null || table.name() == null || table.name().isBlank()) {
 			return;
 		}
@@ -600,7 +643,9 @@ public class WorkspaceController {
 				if (Files.exists(path)) {
 					return Files.readString(path, StandardCharsets.UTF_8);
 				}
-			} catch (IOException ignored) {
+			} catch (IOException error) {
+				FILE.error("Could not read " + path.getFileName(), error);
+				return null;
 			}
 			return "";
 		}).thenAcceptAsync(content -> {
@@ -608,6 +653,11 @@ public class WorkspaceController {
 				return;
 			}
 
+			if (content == null) {
+				scriptTabPane.getTabs().remove(tab);
+				return;
+			}
+			FILE.info("SQL script opened", path.getFileName().toString());
 			MonacoFX monacoFX = new MonacoFX();
 			monacoFX.getEditor().setCurrentLanguage("sql");
 
@@ -642,18 +692,19 @@ public class WorkspaceController {
 		}, Platform::runLater);
 	}
 
-	private void scheduleAutoSave(Path path, String text) {
-		ScheduledFuture<?> existing = pendingSaves.get(path);
+	private void cancelPendingSave(Path path) {
+		ScheduledFuture<?> existing = pendingSaves.remove(path);
 		if (existing != null) {
 			existing.cancel(false);
 		}
+	}
+
+	private void scheduleAutoSave(Path path, String text) {
+		if (closed) return;
+		cancelPendingSave(path);
 		ScheduledFuture<?> task = autoSaveExecutor.schedule(() -> {
 			try {
-				if (path.getParent() != null && !Files.exists(path.getParent())) {
-					Files.createDirectories(path.getParent());
-				}
-				Files.writeString(path, text, StandardCharsets.UTF_8);
-			} catch (IOException ignored) {
+				saveScript(path, text, false);
 			} finally {
 				pendingSaves.remove(path);
 			}
@@ -662,19 +713,23 @@ public class WorkspaceController {
 	}
 
 	private void saveImmediately(Path path, String text) {
-		ScheduledFuture<?> existing = pendingSaves.remove(path);
-		if (existing != null) {
-			existing.cancel(false);
-		}
-		autoSaveExecutor.execute(() -> {
-			try {
-				if (path.getParent() != null && !Files.exists(path.getParent())) {
-					Files.createDirectories(path.getParent());
-				}
-				Files.writeString(path, text, StandardCharsets.UTF_8);
-			} catch (IOException ignored) {
+		if (closed) return;
+		cancelPendingSave(path);
+		autoSaveExecutor.execute(() -> saveScript(path, text, true));
+	}
+
+	private void saveScript(Path path, String text, boolean closing) {
+		try {
+			if (path.getParent() != null) {
+				Files.createDirectories(path.getParent());
 			}
-		});
+			Files.writeString(path, text, StandardCharsets.UTF_8);
+			if (closing) {
+				FILE.success("Script saved on close", path.getFileName().toString());
+			}
+		} catch (IOException failure) {
+			FILE.error("Could not save " + path.getFileName(), failure);
+		}
 	}
 
 	private void setupKeyShortcuts(Scene scene) {

@@ -1,6 +1,10 @@
 package com.sqlai;
 
+import static com.sqlai.core.logging.LogCategory.APPLICATION;
+
 import java.io.IOException;
+import com.sqlai.core.db.DatabaseProvider;
+import com.sqlai.core.db.DatabaseRegistry;
 import com.sqlai.core.ui.constants.UiConstants;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -19,6 +23,12 @@ public class SqlAiApplication extends Application {
         stage.setScene(scene);
         stage.setMaximized(true);
         stage.show();
+        APPLICATION.info("SQLAI started", "Java " + Runtime.version().feature());
+    }
+
+    @Override
+    public void stop() {
+        DatabaseRegistry.getAvailableProviders().forEach(DatabaseProvider::shutdown);
     }
 
     public static void main(String[] args) {

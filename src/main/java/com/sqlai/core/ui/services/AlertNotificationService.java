@@ -1,5 +1,7 @@
 package com.sqlai.core.ui.services;
 
+import com.sqlai.core.logging.LogCategory;
+import com.sqlai.core.logging.Logger;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
@@ -31,6 +33,25 @@ public final class AlertNotificationService implements INotificationService {
 
     @Override
     public void show(NotificationType type, String message, Throwable throwable) {
+        show(LogCategory.APPLICATION, type, message, throwable);
+    }
+
+    public void show(LogCategory category, NotificationType type, String message) {
+        show(category, type, message, null);
+    }
+
+    public void show(LogCategory category, NotificationType type, String message, Throwable throwable) {
+        String summary = throwable == null ? message : message.split("[:\\r\\n]", 2)[0];
+        category.log(type == null ? Logger.Level.INFO : Logger.Level.valueOf(type.name()), summary, Logger.diagnostic(throwable));
+        display(type, message, throwable);
+    }
+
+    public void showFailure(LogCategory category, String summary, String message, Throwable throwable) {
+        category.error(summary, throwable);
+        display(NotificationType.ERROR, message, throwable);
+    }
+
+    private void display(NotificationType type, String message, Throwable throwable) {
         runOnFxThread(() -> {
             AlertType alertType = mapAlertType(type);
             Alert alert = new Alert(alertType);

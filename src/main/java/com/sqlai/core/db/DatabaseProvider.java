@@ -1,5 +1,7 @@
 package com.sqlai.core.db;
 
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -18,6 +20,8 @@ public interface DatabaseProvider {
     String getConnectionStringTemplate();
 
     Connection createConnection(ConnectionConfig config) throws SQLException;
+
+    default void shutdown() {}
 
     String readOnlyTransactionSql();
 
@@ -65,7 +69,7 @@ public interface DatabaseProvider {
         long startTime = System.currentTimeMillis();
         try (Connection connection = createConnection(config)) {
             long latency = System.currentTimeMillis() - startTime;
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(CONNECTION,
                 NotificationType.SUCCESS,
                 "Connected to " + getDisplayName() + " successfully in " + latency + " ms."
             );

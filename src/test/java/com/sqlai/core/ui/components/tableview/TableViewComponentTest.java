@@ -3,16 +3,16 @@ package com.sqlai.core.ui.components.tableview;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import java.sql.SQLException;
+import java.sql.DriverManager;
+import java.util.concurrent.FutureTask;
+import java.util.function.Consumer;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -43,32 +43,21 @@ class TableViewComponentTest {
         }
     }
 
-    @Test
-    void testComponentInstantiationWithoutDuplicateChildren() throws InterruptedException {
-        CountDownLatch latch = new CountDownLatch(1);
-        AtomicReference<TableViewComponent> componentRef = new AtomicReference<>();
-        AtomicReference<Throwable> errorRef = new AtomicReference<>();
-        Platform.runLater(() -> {
-            try {
-                TableViewComponent comp = new TableViewComponent(
-                        "actor",
-                        "sakila",
-                        "generic",
-                        () -> {
-                            throw new SQLException("Mock connection");
-                        });
-                componentRef.set(comp);
-            } catch (Throwable t) {
-                errorRef.set(t);
-            } finally {
-                latch.countDown();
+    private void withTable(Consumer<TableViewComponent> assertions) throws Exception {
+        var task = new FutureTask<Void>(() -> {
+            try (var component = new TableViewComponent("sqlite_master", "main", "generic",
+                    () -> DriverManager.getConnection("jdbc:sqlite::memory:"))) {
+                assertions.accept(component);
             }
+            return null;
         });
+        Platform.runLater(task);
+        task.get(5, TimeUnit.SECONDS);
+    }
 
-        assertTrue(latch.await(5, TimeUnit.SECONDS));
-        assertNull(errorRef.get());
-        assertNotNull(componentRef.get());
-        assertEquals("actor", componentRef.get().getTableName());
+    @Test
+    void testComponentInstantiationWithoutDuplicateChildren() throws Exception {
+        withTable(component -> assertEquals("sqlite_master", component.getTableName()));
     }
 
     @Test
@@ -115,148 +104,101 @@ class TableViewComponentTest {
 
     @Test
     void testClearFilterVisibilityOnFilterApplied() throws Exception {
-        var task = new java.util.concurrent.FutureTask<Void>(() -> {
-                TableViewComponent comp = new TableViewComponent(
-                        "actor",
-                        "sakila",
-                        "generic",
-                        () -> {
-                            throw new SQLException("Mock connection");
-                        });
+        withTable(comp -> {
+            var clearBtn = (Button) comp.lookup("#clearFilterBtn");
+            var filterField = (TextField) comp.lookup("#filterField");
+            assertNotNull(clearBtn);
+            assertNotNull(filterField);
+            assertFalse(clearBtn.isVisible());
+            assertFalse(clearBtn.isManaged());
 
-                var clearBtn = (Button) comp.lookup("#clearFilterBtn");
-                var filterField = (TextField) comp.lookup("#filterField");
-                assertNotNull(clearBtn);
-                assertNotNull(filterField);
-                assertFalse(clearBtn.isVisible());
-                assertFalse(clearBtn.isManaged());
+            filterField.setText("rootpage > 10");
+            filterField.fireEvent(new javafx.event.ActionEvent());
 
-                filterField.setText("actor_id > 10");
-                filterField.fireEvent(new javafx.event.ActionEvent());
+            assertTrue(clearBtn.isVisible());
+            assertTrue(clearBtn.isManaged());
 
-                assertTrue(clearBtn.isVisible());
-                assertTrue(clearBtn.isManaged());
+            clearBtn.fire();
 
-                clearBtn.fire();
-
-                assertFalse(clearBtn.isVisible());
-                assertFalse(clearBtn.isManaged());
-                assertEquals("", filterField.getText());
-                return null;
+            assertFalse(clearBtn.isVisible());
+            assertFalse(clearBtn.isManaged());
+            assertEquals("", filterField.getText());
         });
-        Platform.runLater(task);
-        task.get(5, TimeUnit.SECONDS);
     }
 
     @Test
-    void testTopBarActionButtonsVisibility() throws InterruptedException {
-        CountDownLatch latch = new CountDownLatch(1);
+    void testTopBarActionButtonsVisibility() throws Exception {
+        withTable(comp -> {
+            Button saveBtn = null;
+            Button cancelBtn = null;
+            Button refreshBtn = null;
+            Button columnsBtn = null;
 
-        Platform.runLater(() -> {
-            try {
-                TableViewComponent comp = new TableViewComponent(
-                        "actor",
-                        "sakila",
-                        "generic",
-                        () -> {
-                            throw new SQLException("Mock connection");
-                        });
-
-                Button saveBtn = null;
-                Button cancelBtn = null;
-                Button refreshBtn = null;
-                Button columnsBtn = null;
-
-                for (javafx.scene.Node node : ((javafx.scene.layout.HBox) comp.getTop()).getChildren()) {
-                    if (node instanceof Button b) {
-                        if ("Save".equals(b.getText()))
-                            saveBtn = b;
-                        else if ("Cancel".equals(b.getText()))
-                            cancelBtn = b;
-                        else if (b.getTooltip() != null && "Refresh".equals(b.getTooltip().getText()))
-                            refreshBtn = b;
-                        else if (b.getTooltip() != null && "Configure Columns".equals(b.getTooltip().getText()))
-                            columnsBtn = b;
-                    }
+            for (javafx.scene.Node node : ((javafx.scene.layout.HBox) comp.getTop()).getChildren()) {
+                if (node instanceof Button b) {
+                    if ("Save".equals(b.getText()))
+                        saveBtn = b;
+                    else if ("Cancel".equals(b.getText()))
+                        cancelBtn = b;
+                    else if (b.getTooltip() != null && "Refresh".equals(b.getTooltip().getText()))
+                        refreshBtn = b;
+                    else if (b.getTooltip() != null && "Configure Columns".equals(b.getTooltip().getText()))
+                        columnsBtn = b;
                 }
-
-                assertNotNull(refreshBtn);
-                assertNotNull(saveBtn);
-                assertNotNull(cancelBtn);
-                assertNotNull(columnsBtn);
-
-                assertTrue(refreshBtn.isVisible());
-                assertTrue(refreshBtn.isManaged());
-                assertTrue(columnsBtn.isVisible());
-                assertTrue(columnsBtn.isManaged());
-
-                assertFalse(saveBtn.isVisible());
-                assertFalse(saveBtn.isManaged());
-                assertFalse(cancelBtn.isVisible());
-                assertFalse(cancelBtn.isManaged());
-            } catch (Throwable t) {
-                fail(t);
-            } finally {
-                latch.countDown();
             }
-        });
 
-        assertTrue(latch.await(5, TimeUnit.SECONDS));
+            assertNotNull(refreshBtn);
+            assertNotNull(saveBtn);
+            assertNotNull(cancelBtn);
+            assertNotNull(columnsBtn);
+
+            assertTrue(refreshBtn.isVisible());
+            assertTrue(refreshBtn.isManaged());
+            assertTrue(columnsBtn.isVisible());
+            assertTrue(columnsBtn.isManaged());
+
+            assertFalse(saveBtn.isVisible());
+            assertFalse(saveBtn.isManaged());
+            assertFalse(cancelBtn.isVisible());
+            assertFalse(cancelBtn.isManaged());
+        });
     }
 
     @Test
-    void testPaginationButtonsDisabledOnSinglePageOrNoData() throws InterruptedException {
-        CountDownLatch latch = new CountDownLatch(1);
+    void testPaginationButtonsDisabledOnSinglePageOrNoData() throws Exception {
+        withTable(comp -> {
+            javafx.scene.layout.VBox bottom = (javafx.scene.layout.VBox) comp.getBottom();
+            javafx.scene.layout.HBox actionsBar = (javafx.scene.layout.HBox) bottom.getChildren().get(0);
 
-        Platform.runLater(() -> {
-            try {
-                TableViewComponent comp = new TableViewComponent(
-                        "actor",
-                        "sakila",
-                        "generic",
-                        () -> {
-                            throw new SQLException("Mock connection");
-                        });
+            Button firstBtn = null;
+            Button prevBtn = null;
+            Button nextBtn = null;
+            Button lastBtn = null;
 
-                javafx.scene.layout.VBox bottom = (javafx.scene.layout.VBox) comp.getBottom();
-                javafx.scene.layout.HBox actionsBar = (javafx.scene.layout.HBox) bottom.getChildren().get(0);
-
-                Button firstBtn = null;
-                Button prevBtn = null;
-                Button nextBtn = null;
-                Button lastBtn = null;
-
-                for (javafx.scene.Node n : actionsBar.getChildren()) {
-                    if (n instanceof Button b && b.getGraphic() instanceof org.kordamp.ikonli.javafx.FontIcon fi) {
-                        String icon = fi.getIconLiteral();
-                        if ("fas-step-backward".equals(icon))
-                            firstBtn = b;
-                        else if ("fas-chevron-left".equals(icon))
-                            prevBtn = b;
-                        else if ("fas-chevron-right".equals(icon))
-                            nextBtn = b;
-                        else if ("fas-step-forward".equals(icon))
-                            lastBtn = b;
-                    }
+            for (javafx.scene.Node n : actionsBar.getChildren()) {
+                if (n instanceof Button b && b.getGraphic() instanceof org.kordamp.ikonli.javafx.FontIcon fi) {
+                    String icon = fi.getIconLiteral();
+                    if ("fas-step-backward".equals(icon))
+                        firstBtn = b;
+                    else if ("fas-chevron-left".equals(icon))
+                        prevBtn = b;
+                    else if ("fas-chevron-right".equals(icon))
+                        nextBtn = b;
+                    else if ("fas-step-forward".equals(icon))
+                        lastBtn = b;
                 }
-
-                assertNotNull(firstBtn);
-                assertNotNull(prevBtn);
-                assertNotNull(nextBtn);
-                assertNotNull(lastBtn);
-
-                assertTrue(firstBtn.isDisable());
-                assertTrue(prevBtn.isDisable());
-                assertTrue(nextBtn.isDisable());
-                assertTrue(lastBtn.isDisable());
-            } catch (Throwable t) {
-                fail(t);
-            } finally {
-                latch.countDown();
             }
-        });
 
-        assertTrue(latch.await(5, TimeUnit.SECONDS));
+            assertNotNull(firstBtn);
+            assertNotNull(prevBtn);
+            assertNotNull(nextBtn);
+            assertNotNull(lastBtn);
+
+            assertTrue(firstBtn.isDisable());
+            assertTrue(prevBtn.isDisable());
+            assertTrue(nextBtn.isDisable());
+            assertTrue(lastBtn.isDisable());
+        });
     }
 
     @Test

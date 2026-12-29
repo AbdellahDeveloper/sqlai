@@ -1,5 +1,7 @@
 package com.sqlai.harness.tools;
 
+import static com.sqlai.core.logging.LogCategory.FILE;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -59,6 +61,9 @@ public final class ScriptReview {
         } else {
             pending.put(path, new Change(path, scripts.relative(path), original, content));
         }
+        if (pending.containsKey(path)) {
+            FILE.info(original == null ? "New script awaiting review" : "Script changes awaiting review", name);
+        }
         update.run();
         return original != null && original.equals(content) ? "No changes to " + name
                 : "Proposed changes to " + name + " awaiting user acceptance. Do not run this script until accepted.";
@@ -81,5 +86,10 @@ public final class ScriptReview {
             scripts.save(change.name(), change.proposed(), change.created());
         }
         pending.remove(change.path());
+        if (accept) {
+            FILE.success("Script saved", change.name());
+        } else {
+            FILE.info("Proposed changes rejected", change.name());
+        }
     }
 }
