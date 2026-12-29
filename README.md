@@ -9,6 +9,22 @@ Une application de desktop qui permet d'écrire, exécuter et comprendre des req
 mvn compile exec:java
 ```
 
+## Version portable Windows x64
+
+Dans GitHub Actions, ouvrez **Windows ZIP** et téléchargez `SQLAI-windows-x64.zip`. Vous pouvez joindre ce fichier directement à une release. Extrayez tout le dossier avant de lancer `SQLAI\SQLAI.exe`. Java est inclus.
+
+Pour créer la même archive en local avec le JDK 26 et Maven, lancez `./package-windows.ps1` dans PowerShell. Le résultat se trouve dans `target/windows`. Pour une nouvelle compilation, choisissez un dossier vide avec `-Destination target/windows-2`.
+
+## Essai de l’assistant IA
+
+Le modèle **DeepSeek V4.1 Flash - FreePI (Free)** permet de tester l’assistant sans créer de compte dans la version de démonstration. Les modèles personnels enregistrés dans les paramètres sont prioritaires. Le quota gratuit est partagé et peut être épuisé.
+
+FreePI reçoit les messages et les résultats des outils transmis au modèle. Cloudflare Clef Flash reçoit les requêtes SQL pour évaluer leur risque après un masquage partiel des valeurs. Utilisez des données de test sans informations confidentielles.
+
+Pour un lancement local, configurez `FREEPI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` dans le fichier `.env` à la racine. Les identifiants Cloudflare personnels définis dans les paramètres restent prioritaires.
+
+La commande `mvn clean package` exclut les clés du JAR. La commande `mvn -Pshared-demo clean package` produit `target/demo/sqlai-shared-demo.jar` avec les trois identifiants du fichier `.env`. **Toute personne ayant accès à cette version peut extraire les clés.** Réservez ce profil aux identifiants de démonstration destinés à être partagés.
+
 ## Methode de Travail
 - Always pull before starting work
 - Create branch for any feature

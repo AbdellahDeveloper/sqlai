@@ -208,7 +208,12 @@ public class LangChain4jAgentHarness implements AgentHarness {
                 }
             } catch (Exception e) {
                 if (!cancelled.get()) {
-                    eventBus.publish(new HarnessEvent.AgentError(request.conversationId(), e.getMessage(), e));
+                    if (com.sqlai.harness.llm.FreePiModel.shared(request.modelConfig())) {
+                        String message = com.sqlai.harness.llm.FreePiModel.failure(e);
+                        eventBus.publish(new HarnessEvent.AgentError(request.conversationId(), message, new IllegalStateException(message)));
+                    } else {
+                        eventBus.publish(new HarnessEvent.AgentError(request.conversationId(), e.getMessage(), e));
+                    }
                 }
             } finally {
                 worker.set(null);

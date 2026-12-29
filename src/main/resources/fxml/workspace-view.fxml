@@ -5,7 +5,7 @@
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuBar?>
 <?import javafx.scene.control.MenuItem?>
-<?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
@@ -14,148 +14,40 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.HBox?>
 
-<BorderPane prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.sqlai.core.ui.controllers.WorkspaceController">
+<BorderPane fx:id="workspaceRoot" prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.sqlai.core.ui.controllers.WorkspaceController">
 	<top>
-	    <MenuBar>
-	        <menus>
-
-	            <Menu text="File">
-	                <items>
-	                    <MenuItem text="Open SQL Script"
-	                              onAction="#handleOpenSqlScript"/>
-	                    <MenuItem text="Save SQL Script"
-                                  onAction="#handleSaveSqlScript"/>
-
-                        <MenuItem text="Save As"
-                                  onAction="#handleSaveAsSqlScript"/>
-	                    <SeparatorMenuItem/>
-	                    <MenuItem text="Exit"
-	                              onAction="#handleExit"/>
-	                </items>
-	            </Menu>
-
-	            <Menu text="Edit">
-	                 <items>
-					    <MenuItem text="Undo"
-					              onAction="#handleUndo"/>
-					    <MenuItem text="Redo"
-					              onAction="#handleRedo"/>
-					    <SeparatorMenuItem/>
-
-					    <MenuItem text="Cut"
-					              onAction="#handleCut"/>
-					    <MenuItem text="Copy"
-					              onAction="#handleCopy"/>
-					    <MenuItem text="Paste"
-					              onAction="#handlePaste"/>
-					    <MenuItem text="Delete"
-					              onAction="#handleDelete"/>
-					    <SeparatorMenuItem/>
-
-					    <MenuItem text="Find"
-					              onAction="#handleFind"/>
-					    <MenuItem text="Preferences"
-					              onAction="#handlePreferences"/>
-					 </items>
+        <MenuBar fx:id="menuBar">
+            <menus>
+                <Menu fx:id="fileMenu" text="File"/>
+                <Menu fx:id="editMenu" text="Edit"/>
+                <Menu fx:id="viewMenu" text="View">
+                    <items>
+                        <Menu text="Panels">
+                            <items>
+                                <CheckMenuItem fx:id="navigatorTabMenuItem" selected="true" text="Navigator"/>
+                                <CheckMenuItem fx:id="tableViewTabMenuItem" selected="true" text="Table View"/>
+                                <CheckMenuItem fx:id="sqlEditorTabMenuItem" selected="true" text="SQL Editor"/>
+                                <CheckMenuItem fx:id="aiAssistantTabMenuItem" selected="true" text="AI Assistant"/>
+                                <CheckMenuItem fx:id="terminalTabMenuItem" selected="true" text="Terminal"/>
+                                <CheckMenuItem fx:id="logTabMenuItem" selected="true" text="Log"/>
+                            </items>
+                        </Menu>
+                    </items>
                 </Menu>
-
-	            <Menu text="View">
-                     <items>
-
-				        <MenuItem fx:id="homeMenuItem"
-                                  text="Home UI Option"
-                                  onAction="#handleHome"/>
-
-				        <SeparatorMenuItem/>
-
-				        <Menu text="Panels">
-				            <items>
-
-				                <CheckMenuItem
-				                    fx:id="navigatorTabMenuItem"
-				                    selected="true"
-				                    text="Navigator"/>
-
-				                <CheckMenuItem
-				                    fx:id="tableViewTabMenuItem"
-				                    selected="true"
-				                    text="Table View"/>
-
-				                <CheckMenuItem
-				                    fx:id="sqlEditorTabMenuItem"
-				                    selected="true"
-				                    text="SQL Editor"/>
-
-				                <CheckMenuItem
-				                    fx:id="aiAssistantTabMenuItem"
-				                    selected="true"
-				                    text="AI Assistant"/>
-
-				                <CheckMenuItem
-				                    fx:id="terminalTabMenuItem"
-				                    selected="true"
-				                    text="Terminal"/>
-
-				                <CheckMenuItem
-				                    fx:id="logTabMenuItem"
-				                    selected="true"
-				                    text="Log"/>
-
-				            </items>
-				        </Menu>
-
-				    </items>
-				</Menu>
-
-	           <Menu text="Query">
-				    <items>
-
-				        <MenuItem text="Limit Rows"
-				                     onAction="#handleLimitRows"/>
-
-				        <MenuItem text="Reconnect to the server"
-				                     onAction="#handleReconnect"/>
-
-				        <SeparatorMenuItem/>
-
-				        <CheckMenuItem fx:id="autoCommitMenuItem"
-				                       text="Auto-Commit Transaction"
-				                       selected="true"
-				                       onAction="#handleAutoCommit"/>
-
-				        <MenuItem text="Commit Transaction"
-				                     onAction="#handleCommit"/>
-
-				        <MenuItem text="Rollback Transaction"
-				                     onAction="#handleRollback"/>
-
-				        <SeparatorMenuItem/>
-
-				        <MenuItem text="Export Result as CSV"
-				                     onAction="#handleExportCsv"/>
-
-				    </items>
-				</Menu>
-	           <Menu text="Database">
-				    <items>
-				        <MenuItem text="Server Status"
-				                  onAction="#handleServerStatus"/>
-
-				        <MenuItem text="Connect to DB"
-				                  onAction="#handleConnectToDB"/>
-				    </items>
-				</Menu>
-
-	            <Menu text="Help">
-				    <items>
-				        <MenuItem text="About"
-				                  onAction="#handleAbout"/>
-				    </items>
-            </Menu>
-
-	        </menus>
-	    </MenuBar>
-	</top>
+                <Menu fx:id="queryMenu" text="Query"/>
+                <Menu fx:id="databaseMenu" text="Database"/>
+                <Menu fx:id="aiMenu" text="AI"/>
+                <Menu text="Help">
+                    <items>
+                        <MenuItem text="About" onAction="#handleAbout"/>
+                    </items>
+                </Menu>
+            </menus>
+        </MenuBar>
+    </top>
+    <bottom>
+        <Label fx:id="sessionStatus" maxWidth="Infinity"/>
+    </bottom>
 
 	<center>
 		<SplitPane fx:id="rootSplitPane" dividerPositions="0.76" orientation="VERTICAL">

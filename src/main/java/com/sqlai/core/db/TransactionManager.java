@@ -11,8 +11,14 @@ public class TransactionManager {
     private Connection connection;
     private DatabaseProvider provider;
 
-    private boolean autoCommit = true;
+    private volatile boolean autoCommit = true;
     private boolean shutdown;
+    private String database;
+
+    public synchronized void switchDatabase(DatabaseProvider next, ConnectionConfig config, String name) throws SQLException {
+        if (shutdown || !autoCommit) throw new SQLException("Finish the current transaction before switching.");
+        replaceConnection(next, config, name);
+    }
 
     public synchronized void shutdown() {
         shutdown = true;
@@ -23,8 +29,7 @@ public class TransactionManager {
         if (!autoCommit) {
             throw new SQLException("Commit or roll back and enable Auto-Commit before reconnecting.");
         }
-        close();
-        getConnection(provider, config);
+        switchDatabase(provider, config, database);
     }
 
     public synchronized Connection getConnection(
@@ -37,16 +42,27 @@ public class TransactionManager {
                 || !connection.isValid(2)
                 || provider != newProvider) {
 
-            close();
-
-            provider = newProvider;
-            connection = provider.createScriptConnection(config);
-
-
-            connection.setAutoCommit(autoCommit);
+            if (!autoCommit && connection != null) {
+                throw new SQLException("The manual transaction lost its connection. Enable Auto-Commit and reconnect.");
+            }
+            replaceConnection(newProvider, config, database);
         }
 
         return connection;
+    }
+
+    private void replaceConnection(DatabaseProvider next, ConnectionConfig config, String name) throws SQLException {
+        Connection replacement = next.openDatabase(config, name, true);
+        try {
+            replacement.setAutoCommit(autoCommit);
+        } catch (SQLException e) {
+            replacement.close();
+            throw e;
+        }
+        close();
+        connection = replacement;
+        provider = next;
+        database = name;
     }
 
     public synchronized void setAutoCommit(boolean enabled)
@@ -70,7 +86,7 @@ public class TransactionManager {
         connection.rollback();
     }
 
-    public synchronized boolean isAutoCommit() {
+    public boolean isAutoCommit() {
         return autoCommit;
     }
 
@@ -79,7 +95,11 @@ public class TransactionManager {
         if (connection != null) {
             try {
                 if (!connection.isClosed()) {
-                    connection.close();
+                    try {
+                        if (!connection.getAutoCommit()) connection.rollback();
+                    } finally {
+                        connection.close();
+                    }
                 }
             } catch (SQLException e) {
                 com.sqlai.core.logging.LogCategory.SQL.error("Could not close SQL session", e);
@@ -88,6 +108,7 @@ public class TransactionManager {
 
         connection = null;
         provider = null;
+        database = null;
     }
 
     private void checkConnection() throws SQLException {

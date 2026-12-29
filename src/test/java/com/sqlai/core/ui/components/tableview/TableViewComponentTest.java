@@ -168,7 +168,7 @@ class TableViewComponentTest {
     void testPaginationButtonsDisabledOnSinglePageOrNoData() throws Exception {
         withTable(comp -> {
             javafx.scene.layout.VBox bottom = (javafx.scene.layout.VBox) comp.getBottom();
-            javafx.scene.layout.HBox actionsBar = (javafx.scene.layout.HBox) bottom.getChildren().get(0);
+            javafx.scene.layout.FlowPane actionsBar = (javafx.scene.layout.FlowPane) bottom.getChildren().get(0);
 
             Button firstBtn = null;
             Button prevBtn = null;
@@ -272,5 +272,24 @@ class TableViewComponentTest {
         });
 
         assertTrue(latch.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void tableControlsFollowZoom() throws Exception {
+        withTable(table -> {
+            table.setStyle("-fx-font-size: 20px;");
+            table.displayQueryResult(new com.sqlai.core.ui.components.tableview.model.QueryResult(
+                    List.of(new DataColumn(0,"book_uuid","BINARY",ColumnTypeCategory.BINARY,true,false,false)),
+                    List.of(new DataRow(0,List.of("001122"))),1,5,15));
+            new javafx.scene.Scene(table, 645, 430);
+            table.applyCss();
+            table.layout();
+            var export = (javafx.scene.control.MenuButton) table.lookup("#exportBtn");
+            assertEquals(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY, export.getContentDisplay());
+            assertEquals("Export data", export.getTooltip().getText());
+            assertTrue(export.getBoundsInParent().getMaxX() <= table.getWidth());
+            assertTrue(((TextField) table.lookup("#filterField")).getFont().getSize() > 17);
+            assertTrue(((TextField) table.lookup("#limitField")).getFont().getSize() > 17);
+        });
     }
 }

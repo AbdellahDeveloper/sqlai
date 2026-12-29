@@ -21,6 +21,7 @@ final class SearchPicker {
                                 BiPredicate<T, String> matches) {
         var dialog = create(title, hint, items, selected, matches);
         dialog.initOwner(selector.getScene().getWindow());
+        AgentWindowSize.from(selector).apply(dialog.getDialogPane(), 42, 9 + Math.clamp(items.size(), 4, 11) * 2.45);
         return dialog.showAndWait();
     }
 
@@ -28,10 +29,19 @@ final class SearchPicker {
                                 BiPredicate<T, String> matches) {
         var dialog = new Dialog<T>();
         dialog.setTitle(title);
+        dialog.setResizable(true);
         var search = new TextField();
         search.setPromptText(hint);
         var filtered = new FilteredList<>(FXCollections.observableArrayList(items));
         var list = new ListView<>(filtered);
+        VBox.setVgrow(list, javafx.scene.layout.Priority.ALWAYS);
+        list.setCellFactory(view -> AgentWindowSize.wrap(view, new javafx.scene.control.ListCell<T>() {
+            @Override
+            protected void updateItem(T item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.toString());
+            }
+        }));
         list.setPlaceholder(new Label(items.isEmpty() ? "Nothing saved yet" : "No matches"));
         if (selected == null) {
             list.getSelectionModel().selectFirst();

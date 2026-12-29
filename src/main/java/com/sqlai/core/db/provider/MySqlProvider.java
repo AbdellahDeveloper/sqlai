@@ -27,6 +27,12 @@ public class MySqlProvider implements DatabaseProvider {
     private final IDatabaseExceptionHandler exceptionHandler = new MySqlDatabaseExceptionHandler();
 
     @Override
+    public String formatSql(String sql) {
+        return com.github.vertical_blank.sqlformatter.SqlFormatter.of(
+                com.github.vertical_blank.sqlformatter.languages.Dialect.MySql).format(sql);
+    }
+
+    @Override
     public String readOnlyTransactionSql() {
         return "START TRANSACTION READ ONLY";
     }

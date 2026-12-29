@@ -21,6 +21,12 @@ public class PostgreSqlProvider implements DatabaseProvider {
     private final IDatabaseExceptionHandler exceptionHandler = new PostgreSqlDatabaseExceptionHandler();
 
     @Override
+    public String formatSql(String sql) {
+        return com.github.vertical_blank.sqlformatter.SqlFormatter.of(
+                com.github.vertical_blank.sqlformatter.languages.Dialect.PostgreSql).format(sql);
+    }
+
+    @Override
     public String readOnlyTransactionSql() {
         return "SET TRANSACTION READ ONLY";
     }

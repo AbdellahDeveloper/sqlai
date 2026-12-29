@@ -1,5 +1,7 @@
 package com.sqlai.core.project.model;
 
+import com.sqlai.core.db.dto.ConnectionConfig;
+
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Objects;
@@ -84,6 +86,12 @@ public class Project {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public ConnectionConfig connectionConfig() {
+        return !connectionString.isBlank()
+                ? new ConnectionConfig(connectionString)
+                : new ConnectionConfig(host, port, databaseName, username, !password.isEmpty(), password);
     }
 
     public String getHostDisplay() {

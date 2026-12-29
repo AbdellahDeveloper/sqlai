@@ -94,7 +94,12 @@ public class AgentHarnessFacade {
         return modelRepository.findAll();
     }
 
+    public List<ModelConfig> availableModels() {
+        return com.sqlai.harness.llm.FreePiModel.available(listModels());
+    }
+
     public ModelConfig saveModel(ModelConfig model) {
+        if (com.sqlai.harness.llm.FreePiModel.shared(model)) throw new IllegalArgumentException("Shared model is read-only");
         return modelRepository.save(model);
     }
 
@@ -107,7 +112,7 @@ public class AgentHarnessFacade {
     }
 
     public Optional<ModelConfig> findDefaultModel() {
-        return modelRepository.findDefault().or(() -> listModels().stream().findFirst());
+        return modelRepository.findDefault().or(() -> availableModels().stream().findFirst());
     }
 
     public List<HarnessConfig> listHarnesses() {
