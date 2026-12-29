@@ -37,6 +37,6 @@ public final class ModelConnectionTest {
                 result.completeExceptionally(e);
             }
         });
-        return result.orTimeout(45, TimeUnit.SECONDS);
+        return result.orTimeout(config.getProvider() == com.sqlai.harness.model.ModelProviderType.OLLAMA ? 120 : 45, TimeUnit.SECONDS);
     }
 }

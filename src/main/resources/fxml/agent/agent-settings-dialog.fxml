@@ -45,6 +45,7 @@
                         <AgentButton onAction="#handleDiscoverAntigravity" maxWidth="Infinity" HBox.hgrow="ALWAYS" icon="fas-download" hint="Discover and import Antigravity models" text="Antigravity" />
                         <AgentButton onAction="#handleDiscoverOpenCode" maxWidth="Infinity" HBox.hgrow="ALWAYS" icon="fas-download" hint="Discover and import OpenCode models" text="OpenCode" />
                     </HBox>
+                    <AgentButton fx:id="discoverOllama" onAction="#handleDiscoverOllama" maxWidth="Infinity" icon="fas-download" hint="Import installed Ollama chat models from the selected Ollama server or localhost" text="Ollama" />
                 </VBox>
                 <ScrollPane fitToWidth="true" minWidth="220" styleClass="agent-scroll">
                 <VBox spacing="10.0">
@@ -67,7 +68,7 @@
                         <TextField fx:id="modelIdField" promptText="e.g. gpt-4o, gemini-4-hydrogen-medium" GridPane.columnIndex="1" GridPane.rowIndex="2" />
 
                         <Label fx:id="apiUrlLabel" text="API URL:" GridPane.columnIndex="0" GridPane.rowIndex="3" />
-                        <TextField fx:id="apiUrlField" promptText="Optional (required for Ollama / OpenAI-compatible)" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                        <TextField fx:id="apiUrlField" promptText="Optional" GridPane.columnIndex="1" GridPane.rowIndex="3" />
 
                         <Label text="API Key:" GridPane.columnIndex="0" GridPane.rowIndex="4" />
                         <PasswordField fx:id="apiKeyField" promptText="Encrypted with .security/.master.key" GridPane.columnIndex="1" GridPane.rowIndex="4" />

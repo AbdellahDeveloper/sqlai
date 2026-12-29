@@ -18,6 +18,7 @@ import com.sqlai.harness.model.ReasoningEffort;
 import com.sqlai.harness.risk.CloudflareSettings.Credentials;
 import com.sqlai.harness.risk.ClefFlashRiskClassifier;
 import com.sqlai.harness.llm.ModelConnectionTest;
+import com.sqlai.harness.llm.OllamaService;
 import javafx.beans.binding.Bindings;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -77,6 +78,7 @@ public class AgentSettingsController {
     @FXML private Button testCloud;
     @FXML private Button resetCloud;
     @FXML private Button testModel;
+    @FXML private Button discoverOllama;
 
     @FXML private TextField modelSearch;
     @FXML private Button selectVisible;
@@ -119,6 +121,9 @@ public class AgentSettingsController {
             apiUrlField.clear();
             apiKeyField.clear();
             effort.setValue(ReasoningEffort.DEFAULT);
+            if (newVal == ModelProviderType.OLLAMA || oldVal == ModelProviderType.OLLAMA) {
+                contextWindowField.setText(newVal == ModelProviderType.OLLAMA ? String.valueOf(OllamaService.DEFAULT_CONTEXT) : "128000");
+            }
             updateProviderFields(newVal);
         });
 
@@ -157,6 +162,8 @@ public class AgentSettingsController {
     private void updateProviderFields(ModelProviderType provider) {
         boolean isCli = provider == ModelProviderType.OPENCODE || provider == ModelProviderType.ANTIGRAVITY;
         effort.setDisable(!isCli && provider != ModelProviderType.OPENAI && provider != ModelProviderType.OPENAI_COMPATIBLE);
+        boolean ollama = provider == ModelProviderType.OLLAMA;
+        apiKeyField.setPromptText(ollama ? "Optional for local Ollama" : "Encrypted with .security/.master.key");
         apiKeyField.setDisable(isCli);
         if (isCli) {
             apiUrlLabel.setText("CLI Command:");
@@ -165,7 +172,8 @@ public class AgentSettingsController {
                     : "Optional (defaults to 'opencode')");
         } else {
             apiUrlLabel.setText("API URL:");
-            apiUrlField.setPromptText("Optional (required for Ollama / OpenAI-compatible)");
+            apiUrlField.setPromptText(ollama ? OllamaService.DEFAULT_URL
+                    : provider == ModelProviderType.OPENAI_COMPATIBLE ? "Required" : "Optional");
         }
     }
 
@@ -203,6 +211,8 @@ public class AgentSettingsController {
     private ModelConfig readModel() {
         String name = modelNameField.getText();
         String modelId = modelIdField.getText();
+        boolean ollama = providerComboBox.getValue() == ModelProviderType.OLLAMA;
+        if (ollama && (name == null || name.isBlank())) name = modelId;
         if (name == null || name.isBlank() || modelId == null || modelId.isBlank()) {
             modelStatusLabel.setText("Name and Model ID are required");
             return null;
@@ -211,6 +221,15 @@ public class AgentSettingsController {
         if (providerComboBox.getValue() == ModelProviderType.OPENAI_COMPATIBLE && apiUrlField.getText().isBlank()) {
             modelStatusLabel.setText("Enter the compatible API endpoint");
             return null;
+        }
+        String endpoint = apiUrlField.getText() == null ? "" : apiUrlField.getText().strip();
+        if (ollama) {
+            try {
+                endpoint = OllamaService.baseUrl(endpoint);
+            } catch (IllegalArgumentException e) {
+                modelStatusLabel.setText("Enter an HTTP or HTTPS Ollama server URL.");
+                return null;
+            }
         }
         int ctxWindow;
         try {
@@ -229,7 +248,7 @@ public class AgentSettingsController {
                 .name(name.trim())
                 .provider(providerComboBox.getValue() != null ? providerComboBox.getValue() : ModelProviderType.OPENAI)
                 .modelId(modelId.trim())
-                .apiUrl(apiUrlField.getText() != null ? apiUrlField.getText().trim() : "")
+                .apiUrl(endpoint)
                 .apiKey(!apiKeyField.isDisabled() && apiKeyField.getText() != null ? apiKeyField.getText().trim() : "")
                 .contextWindow(ctxWindow)
                 .supportsTools(supportsToolsCheckBox.isSelected())
@@ -252,6 +271,9 @@ public class AgentSettingsController {
                 status = error instanceof IllegalStateException && (model.getProvider() == ModelProviderType.OPENCODE
                         || model.getProvider() == ModelProviderType.ANTIGRAVITY)
                         ? error.getMessage() : "Test failed. Check endpoint, credentials and model ID.";
+            }
+            if (error != null && model.getProvider() == ModelProviderType.OLLAMA) {
+                status = OllamaService.failure(error);
             }
             if (error == null) {
                 MODEL.success("Model test passed", model.getProvider().toString());
@@ -329,32 +351,48 @@ public class AgentSettingsController {
 
     @FXML
     private void handleDiscoverAntigravity() {
-        discoverCliModels(ModelProviderType.ANTIGRAVITY, "Antigravity");
+        discoverModels(ModelProviderType.ANTIGRAVITY);
     }
 
     @FXML
     private void handleDiscoverOpenCode() {
-        discoverCliModels(ModelProviderType.OPENCODE, "OpenCode");
+        discoverModels(ModelProviderType.OPENCODE);
     }
 
-    private void discoverCliModels(ModelProviderType provider, String label) {
+    @FXML
+    private void handleDiscoverOllama() {
+        discoverModels(ModelProviderType.OLLAMA);
+    }
+
+    private void discoverModels(ModelProviderType provider) {
+        String label = provider.getDisplayName();
         if (facade == null) {
             return;
         }
-        String customCmd = providerComboBox.getValue() == provider && apiUrlField.getText() != null
+        boolean ollama = provider == ModelProviderType.OLLAMA;
+        String key = ollama && providerComboBox.getValue() == provider ? apiKeyField.getText() : "";
+        if (ollama) discoverOllama.setDisable(true);
+        String endpoint = providerComboBox.getValue() == provider && apiUrlField.getText() != null
                 ? apiUrlField.getText().trim()
                 : "";
         modelStatusLabel.setText("Discovering " + label + " models...");
-        CompletableFuture.supplyAsync(() -> facade.discoverAndImportCliModels(provider, customCmd))
+        CompletableFuture.supplyAsync(() -> facade.discoverAndImportModels(provider, endpoint, key))
                 .whenComplete((imported, ex) -> Platform.runLater(() -> {
+                    if (ollama) discoverOllama.setDisable(false);
                     if (ex != null) {
                         MODEL.error("Model discovery failed", ex);
+                        if (ollama) {
+                            modelStatusLabel.setText(ex.getCause() instanceof IllegalStateException failure
+                                    ? failure.getMessage() : "Check the Ollama server URL.");
+                            return;
+                        }
                         modelStatusLabel.setText("Discovery failed: " + ex.getMessage());
                         return;
                     }
                     refreshLists();
                     if (imported.isEmpty()) {
-                        modelStatusLabel.setText("No new " + label + " models found");
+                        modelStatusLabel.setText(ollama ? "No new local chat models. Check ollama list or run ollama pull <model>."
+                                : "No new " + label + " models found");
                     } else {
                         MODEL.success("Models imported", label + " - " + imported.size());
                         modelStatusLabel.setText("Imported " + imported.size() + " " + label + " model(s)");
