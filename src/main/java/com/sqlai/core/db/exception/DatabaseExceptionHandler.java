@@ -29,7 +29,8 @@ public class DatabaseExceptionHandler implements IDatabaseExceptionHandler {
     public void show(Exception e) {
         this.lastException = e;
         String message = getMessage(e);
-        AlertNotificationService.getInstance().showFailure(CONNECTION, "Could not connect to " + providerName, message, e);
+        // ConnectionLog.open already logged this failure with the server it tried, so only show the popup.
+        AlertNotificationService.getInstance().display(NotificationType.ERROR, message, e);
     }
 
     @Override

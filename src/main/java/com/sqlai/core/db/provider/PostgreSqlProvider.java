@@ -10,6 +10,7 @@ import java.util.List;
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.MetadataRepository;
 import com.sqlai.core.db.PostgreSqlMetadataRepository;
+import com.sqlai.core.db.connections.ConnectionLog;
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.db.exception.IDatabaseExceptionHandler;
 import com.sqlai.core.db.exception.PostgreSqlDatabaseExceptionHandler;
@@ -80,7 +81,8 @@ public class PostgreSqlProvider implements DatabaseProvider {
             if (!matcher.matches()) {
                 throw new SQLException("Unsupported PostgreSQL connection URL");
             }
-            return DriverManager.getConnection(matcher.group(1) + encoded + matcher.group(2));
+            ConnectionConfig target = new ConnectionConfig(matcher.group(1) + encoded + matcher.group(2));
+            return ConnectionLog.open(this, target, () -> DriverManager.getConnection(target.getConnectionString()));
         }
         return createConnection(new ConnectionConfig(config.getHost(), config.getPort(), encoded,
                 config.getUsername(), config.hasPassword(), config.getPassword()));
@@ -89,11 +91,12 @@ public class PostgreSqlProvider implements DatabaseProvider {
     @Override
     public Connection createConnection(ConnectionConfig config) throws SQLException {
         if (config.isConnectionString()) {
-            return DriverManager.getConnection(config.getConnectionString());
+            return ConnectionLog.open(this, config, () -> DriverManager.getConnection(config.getConnectionString()));
         }
         String db = config.getDatabase() != null ? config.getDatabase() : "";
         String url = "jdbc:postgresql://" + config.getHost() + ":" + config.getPort() + "/" + db;
-        return DriverManager.getConnection(url, config.getUsername(), config.getPassword());
+        return ConnectionLog.open(this, config,
+                () -> DriverManager.getConnection(url, config.getUsername(), config.getPassword()));
     }
 
     @Override

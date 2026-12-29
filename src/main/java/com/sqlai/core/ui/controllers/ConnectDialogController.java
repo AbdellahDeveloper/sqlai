@@ -6,6 +6,7 @@ import static com.sqlai.core.logging.LogCategory.CONNECTION;
 
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.DatabaseRegistry;
+import com.sqlai.core.db.connections.ConnectionLog;
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.project.model.Project;
 import com.sqlai.core.project.service.DefaultProjectService;
@@ -154,7 +155,7 @@ public class ConnectDialogController {
         Task<Boolean> testTask = new Task<>() {
             @Override
             protected Boolean call() {
-                return provider.testConnection(config);
+                return ConnectionLog.test(provider, config);
             }
         };
 
@@ -204,7 +205,7 @@ public class ConnectDialogController {
         Task<Boolean> submitTask = new Task<>() {
             @Override
             protected Boolean call() {
-                return provider.testConnection(config);
+                return ConnectionLog.test(provider, config);
             }
         };
 
