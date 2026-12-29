@@ -11,7 +11,13 @@ mvn compile exec:java
 
 ## Version portable Windows x64
 
-Dans GitHub Actions, ouvrez **Windows ZIP** et téléchargez `SQLAI-windows-x64.zip`. Vous pouvez joindre ce fichier directement à une release. Extrayez tout le dossier avant de lancer `SQLAI\SQLAI.exe`. Java est inclus.
+La compilation Windows se lance uniquement à la demande.
+
+1. Dans **Actions → Windows ZIP → Run workflow**, choisissez la branche à distribuer, puis cliquez sur **Run workflow**.
+2. Une fois la compilation terminée, ouvrez son résumé et téléchargez `SQLAI-windows-x64.zip` dans **Artifacts**.
+3. Dans **Releases**, créez ou modifiez la release du même commit, joignez le ZIP tel quel et publiez la release.
+
+Pour utiliser SQLAI, extrayez tout le dossier avant de lancer `SQLAI\SQLAI.exe`. Java est inclus.
 
 Pour créer la même archive en local avec le JDK 26 et Maven, lancez `./package-windows.ps1` dans PowerShell. Le résultat se trouve dans `target/windows`. Pour une nouvelle compilation, choisissez un dossier vide avec `-Destination target/windows-2`.
 
