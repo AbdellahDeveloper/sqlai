@@ -9,7 +9,6 @@ import com.sqlai.harness.model.ModelProviderType;
 import dev.langchain4j.model.anthropic.AnthropicStreamingChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.googleai.GoogleAiGeminiStreamingChatModel;
-import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 
 public class StreamingModelFactory {
@@ -44,16 +43,7 @@ public class StreamingModelFactory {
                     .modelName(config.getModelId())
                     .timeout(timeout)
                     .build();
-            case OLLAMA -> {
-                String baseUrl = (config.getApiUrl() != null && !config.getApiUrl().isBlank())
-                        ? config.getApiUrl().trim()
-                        : "http://localhost:11434";
-                yield OllamaStreamingChatModel.builder()
-                        .baseUrl(baseUrl)
-                        .modelName(config.getModelId())
-                        .timeout(timeout)
-                        .build();
-            }
+            case OLLAMA -> new OllamaService(config.getApiUrl(), config.getApiKey()).chat(config, timeout);
             case OPENCODE -> new OpenCodeCliStreamingChatModel(config);
             case ANTIGRAVITY -> new AntigravityCliStreamingChatModel(config);
         };

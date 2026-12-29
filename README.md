@@ -15,6 +15,14 @@ Dans GitHub Actions, ouvrez **Windows ZIP** et téléchargez `SQLAI-windows-x64.
 
 Pour créer la même archive en local avec le JDK 26 et Maven, lancez `./package-windows.ps1` dans PowerShell. Le résultat se trouve dans `target/windows`. Pour une nouvelle compilation, choisissez un dossier vide avec `-Destination target/windows-2`.
 
+## Ollama en local
+
+1. Installez [Ollama](https://ollama.com/download) et lancez-le. Si le service est arrêté, utilisez `ollama serve`.
+2. Téléchargez un modèle avec `ollama pull qwen3:4b` ou vérifiez vos modèles avec `ollama list`.
+3. Dans **Agent settings → Models**, cliquez sur **Ollama**, puis sélectionnez le modèle importé dans la conversation.
+
+Par défaut, SQLAI utilise `http://localhost:11434` sans clé. Pour un autre serveur, sélectionnez le fournisseur Ollama et renseignez son URL avant l’import. Les modèles téléchargés fonctionnent hors ligne. La recherche web et les contrôles Cloudflare configurés restent des services distincts qui peuvent contacter Internet.
+
 ## Essai de l’assistant IA
 
 Le modèle **DeepSeek V4.1 Flash - FreePI (Free)** permet de tester l’assistant sans créer de compte dans la version de démonstration. Les modèles personnels enregistrés dans les paramètres sont prioritaires. Le quota gratuit est partagé et peut être épuisé.

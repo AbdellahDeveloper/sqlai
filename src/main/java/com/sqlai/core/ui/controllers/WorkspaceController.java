@@ -103,6 +103,7 @@ public class WorkspaceController implements AutoCloseable {
 		if (sidebarViewController != null) sidebarViewController.shutdown();
 		tableTabPane.getTabs().clear();
 		if (terminalManagerPane != null) terminalManagerPane.closeAll();
+		terminalWorkers.shutdownNow();
 		session.close();
 		workers.shutdownNow();
 		connections.close();
@@ -177,6 +178,8 @@ public class WorkspaceController implements AutoCloseable {
 	private HBox editorActions;
 
 	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
+	private final ExecutorService terminalWorkers = Executors.newCachedThreadPool(
+			Thread.ofPlatform().daemon().name("terminal-worker-", 1).factory());
 	private TerminalManagerPane terminalManagerPane;
 
 	private static final String RESULT_TAB_KEY = "__query_result__";
@@ -1408,7 +1411,7 @@ public class WorkspaceController implements AutoCloseable {
 	}
 
 	private void setupTerminal() {
-		terminalManagerPane = new TerminalManagerPane(workers);
+		terminalManagerPane = new TerminalManagerPane(terminalWorkers);
 
 		AnchorPane.setTopAnchor(terminalManagerPane, 0.0);
 		AnchorPane.setBottomAnchor(terminalManagerPane, 0.0);

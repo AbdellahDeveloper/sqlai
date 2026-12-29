@@ -91,6 +91,10 @@ class WorkspaceMenuTest {
                         menus.stream().map(Menu::getText).toList());
                 assertNotNull(loader.getNamespace().get("agentViewController"));
                 assertNotNull(loader.getNamespace().get("logTab"));
+                var terminal = (javafx.scene.layout.AnchorPane) loader.getNamespace().get("terminalPane");
+                var manager = (javafx.scene.control.SplitPane) terminal.getChildren().getFirst();
+                var host = (javafx.scene.layout.StackPane) manager.getItems().getFirst();
+                assertEquals(1, host.getChildren().size(), "An unshown workspace should only have the empty terminal view");
                 assertEquals(List.of("About"), menus.getLast().getItems().stream()
                         .map(javafx.scene.control.MenuItem::getText).toList());
                 var items = menus.stream().flatMap(m -> m.getItems().stream()).toList();

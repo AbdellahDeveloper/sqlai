@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.sqlai.harness.events.TimelineItem;
 import com.sqlai.harness.events.HarnessEventBus;
 import com.sqlai.harness.llm.CliModelDiscoveryService;
+import com.sqlai.harness.llm.OllamaService;
 import com.sqlai.harness.model.ConversationRecord;
 import com.sqlai.harness.model.HarnessConfig;
 import com.sqlai.harness.model.HarnessType;
@@ -204,9 +205,10 @@ public class AgentHarnessFacade {
         sessionApprovalRegistry.clear();
     }
 
-    public List<ModelConfig> discoverAndImportCliModels(ModelProviderType provider, String command) {
+    public List<ModelConfig> discoverAndImportModels(ModelProviderType provider, String command, String apiKey) {
         CliModelDiscoveryService discoveryService = new CliModelDiscoveryService();
         List<ModelConfig> discovered = switch (provider) {
+            case OLLAMA -> new OllamaService(command, apiKey).discover();
             case ANTIGRAVITY -> discoveryService.discoverAntigravityModels(command);
             case OPENCODE -> discoveryService.discoverOpenCodeModels(command);
             default -> List.of();
@@ -216,16 +218,28 @@ public class AgentHarnessFacade {
         }
         Set<String> existingKeys = new HashSet<>();
         for (ModelConfig m : listModels()) {
-            existingKeys.add(m.getProvider().name() + "|" + m.getModelId().toLowerCase());
+            existingKeys.add(modelKey(m));
         }
         List<ModelConfig> toImport = new ArrayList<>();
         for (ModelConfig candidate : discovered) {
-            String key = candidate.getProvider().name() + "|" + candidate.getModelId().toLowerCase();
+            String key = modelKey(candidate);
             if (existingKeys.add(key)) {
                 toImport.add(candidate);
             }
         }
         return modelRepository.saveAll(toImport);
+    }
+
+    private static String modelKey(ModelConfig model) {
+        String endpoint = "";
+        if (model.getProvider() == ModelProviderType.OLLAMA) {
+            try {
+                endpoint = OllamaService.baseUrl(model.getApiUrl());
+            } catch (IllegalArgumentException ignored) {
+                endpoint = model.getApiUrl();
+            }
+        }
+        return model.getProvider().name() + "|" + endpoint + "|" + model.getModelId().toLowerCase(java.util.Locale.ROOT);
     }
 
     public static HarnessConfig builtInHarness() {

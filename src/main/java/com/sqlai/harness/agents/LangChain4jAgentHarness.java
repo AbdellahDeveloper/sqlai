@@ -22,6 +22,8 @@ import com.sqlai.harness.events.HarnessEvent.ToolStatus;
 import com.sqlai.harness.events.HarnessEvent.ToolCallCompleted;
 import com.sqlai.harness.events.HarnessEventBus;
 import com.sqlai.harness.llm.CancellableStreamingChatModel;
+import com.sqlai.harness.llm.OllamaService;
+import com.sqlai.harness.model.ModelProviderType;
 import com.sqlai.harness.llm.CompactionStrategy;
 import com.sqlai.harness.llm.LoopDetector;
 import com.sqlai.harness.llm.SlidingWindowCompactionStrategy;
@@ -208,8 +210,9 @@ public class LangChain4jAgentHarness implements AgentHarness {
                 }
             } catch (Exception e) {
                 if (!cancelled.get()) {
-                    if (com.sqlai.harness.llm.FreePiModel.shared(request.modelConfig())) {
-                        String message = com.sqlai.harness.llm.FreePiModel.failure(e);
+                    boolean ollama = request.modelConfig() != null && request.modelConfig().getProvider() == ModelProviderType.OLLAMA;
+                    if (ollama || com.sqlai.harness.llm.FreePiModel.shared(request.modelConfig())) {
+                        String message = ollama ? OllamaService.failure(e) : com.sqlai.harness.llm.FreePiModel.failure(e);
                         eventBus.publish(new HarnessEvent.AgentError(request.conversationId(), message, new IllegalStateException(message)));
                     } else {
                         eventBus.publish(new HarnessEvent.AgentError(request.conversationId(), e.getMessage(), e));

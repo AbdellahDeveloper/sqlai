@@ -11,6 +11,21 @@ class ScriptReviewTest {
     @TempDir Path project;
 
     @Test
+    void refusesLinkedScriptFolders() throws IOException {
+        Path scripts = Files.createDirectories(project.resolve("scripts"));
+        Path outside = Files.createDirectory(project.resolve("outside"));
+        try {
+            Files.createSymbolicLink(scripts.resolve("linked"), outside);
+        } catch (UnsupportedOperationException | java.nio.file.FileSystemException e) {
+            org.junit.jupiter.api.Assumptions.abort("Cannot create symbolic links on this runner: " + e.getMessage());
+        }
+        var review = new ScriptReview(project, () -> {});
+        assertThrows(SecurityException.class, () -> review.stage("linked/new.sql", "SELECT 1", true));
+        assertTrue(review.changes().isEmpty());
+        assertFalse(Files.exists(outside.resolve("new.sql")));
+    }
+
+    @Test
     void updateFileEditsOnlyUniqueBlocksInActMode() throws Exception {
         var registry = ToolRegistry.createDefault();
         var tool = registry.find("update_file").orElseThrow();
