@@ -18,17 +18,17 @@ public final class TypeBadgeFactory {
         box.setAlignment(Pos.CENTER_LEFT);
 
         Label badge = new Label(getBadgeText(column.getTypeCategory()));
-        badge.setStyle("-fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #0284c7; "
+        badge.setStyle("-fx-font-size: 0.76em; -fx-font-weight: bold; -fx-text-fill: #0284c7; "
                 + "-fx-background-color: #e0f2fe; -fx-padding: 1 3 1 3; -fx-background-radius: 3;");
 
         Label nameLabel = new Label(column.getName());
-        nameLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 11px;");
+        nameLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 0.94em;");
 
         box.getChildren().addAll(badge, nameLabel);
 
         if (column.isPrimaryKey()) {
             FontIcon pkIcon = new FontIcon("fas-key");
-            pkIcon.setIconSize(9);
+            badge.fontProperty().addListener((obs, old, font) -> pkIcon.setIconSize((int) Math.round(font.getSize())));
             pkIcon.setIconColor(javafx.scene.paint.Color.web("#eab308"));
             box.getChildren().add(pkIcon);
         }

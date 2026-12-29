@@ -71,7 +71,7 @@ public class TableViewComponent extends BorderPane implements AutoCloseable {
     @FXML private StackPane centerContainer;
     @FXML private ProgressIndicator loadingIndicator;
     @FXML private HBox topBar;
-    @FXML private HBox actionsBar;
+    @FXML private FlowPane actionsBar;
     @FXML private VBox modeSidebar;
     @FXML private TextField filterField;
     @FXML private Button filterHelpBtn;
@@ -106,6 +106,30 @@ public class TableViewComponent extends BorderPane implements AutoCloseable {
         loadFxml();
         initializeControls();
         wireCallbacks();
+        loadData();
+    }
+
+    public void exportAsCsv() {
+        handleExport(ExportFormat.CSV);
+    }
+
+    public void setRowLimit(int limit) {
+
+        if (limit <= 0) {
+            return;
+        }
+
+        if (readOnlyResult) {
+            return;
+        }
+
+        pageSize = limit;
+        currentPage = 0;
+
+        if (limitField != null) {
+            limitField.setText(String.valueOf(limit));
+        }
+
         loadData();
     }
 
@@ -170,8 +194,19 @@ public class TableViewComponent extends BorderPane implements AutoCloseable {
         if (!readOnlyResult) {
             populateModeSidebar();
         }
+        compactWhenNarrow(exportBtn, 37);
+        compactWhenNarrow(saveBtn, 26);
+        compactWhenNarrow(cancelBtn, 26);
         populateExportMenu();
         updatePaginationButtons();
+    }
+
+    private void compactWhenNarrow(Labeled control, int widthInEm) {
+        control.setTooltip(new Tooltip(control.getText()));
+        control.contentDisplayProperty().bind(javafx.beans.binding.Bindings.createObjectBinding(
+                () -> getWidth() < control.getFont().getSize() * widthInEm
+                        ? ContentDisplay.GRAPHIC_ONLY : ContentDisplay.LEFT,
+                widthProperty(), control.fontProperty()));
     }
 
     private void populateModeSidebar() {
@@ -187,13 +222,13 @@ public class TableViewComponent extends BorderPane implements AutoCloseable {
             btnContent.setAlignment(Pos.CENTER);
 
             FontIcon icon = new FontIcon(strategy.getIconLiteral());
-            icon.setIconSize(12);
 
             Label label = new Label(strategy.getName());
-            label.setStyle("-fx-font-size: 9px;");
+            label.setStyle("-fx-font-size: 0.8em;");
 
             btnContent.getChildren().addAll(icon, label);
             btn.setGraphic(btnContent);
+            btn.setMinWidth(Region.USE_PREF_SIZE);
             btn.setStyle("-fx-background-color: transparent; -fx-padding: 6 2 6 2; -fx-cursor: hand;");
 
             btn.selectedProperty().addListener((obs, wasSelected, isSelected) -> {

@@ -184,7 +184,7 @@ public class GridPresentationStrategy implements ViewPresentationStrategy {
                     setStyle("-fx-background-color: #f8fafc; -fx-alignment: CENTER;");
                 } else {
                     setText(item);
-                    setStyle("-fx-background-color: #f1f5f9; -fx-alignment: CENTER; -fx-text-fill: #64748b; -fx-font-size: 11px;");
+                    setStyle("-fx-background-color: #f1f5f9; -fx-alignment: CENTER; -fx-text-fill: #64748b; -fx-font-size: 0.92em;");
                 }
             }
         });
@@ -192,8 +192,13 @@ public class GridPresentationStrategy implements ViewPresentationStrategy {
 
         for (DataColumn col : columns) {
             TableColumn<DataRow, Object> tableCol = new TableColumn<>();
-            tableCol.setGraphic(TypeBadgeFactory.createHeaderGraphic(col));
+            var header = TypeBadgeFactory.createHeaderGraphic(col);
+            tableCol.setGraphic(header);
             tableCol.setPrefWidth(Math.max(120, col.getName().length() * 11 + 45));
+            header.layoutBoundsProperty().addListener((obs, old, bounds) -> {
+                double minimum = Math.ceil(header.prefWidth(-1)) + 16;
+                if (minimum > tableCol.getWidth()) tableCol.setPrefWidth(minimum);
+            });
             tableCol.setSortable(false);
 
             col.visibleProperty().addListener((obs, oldVal, newVal) -> tableCol.setVisible(newVal));

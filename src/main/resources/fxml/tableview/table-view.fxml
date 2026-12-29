@@ -10,6 +10,7 @@
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -17,15 +18,15 @@
 <fx:root type="javafx.scene.layout.BorderPane" style="-fx-background-color: #ffffff;"
          xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
     <top>
-        <HBox fx:id="topBar" alignment="CENTER_LEFT" spacing="8"
-              style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 0 1 0;">
+        <HBox fx:id="topBar" alignment="CENTER_LEFT" spacing="5"
+              style="-fx-font-size: 0.94em; -fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 0 1 0;">
             <padding>
                 <Insets top="6" right="10" bottom="6" left="10" />
             </padding>
-            <StackPane HBox.hgrow="ALWAYS" alignment="CENTER_RIGHT">
-                <TextField fx:id="filterField"
-                           promptText="Filter: (&quot;COL&quot;:&quot;FILTER&quot; and &quot;COL2&quot;:&quot;FILTER&quot;) or FILTER"
-                           style="-fx-background-radius: 4; -fx-font-size: 11px; -fx-padding: 4 24 4 7;"
+            <StackPane minWidth="0" HBox.hgrow="ALWAYS" alignment="CENTER_RIGHT">
+                <TextField fx:id="filterField" minWidth="0"
+                           promptText="Filter rows or use column:value"
+                           style="-fx-background-radius: 4; -fx-padding: 0.3em 2.2em 0.3em 0.5em;"
                            onAction="#handleApplyFilter" />
                 <Button fx:id="filterHelpBtn"
                         focusTraversable="false"
@@ -36,7 +37,7 @@
                         <Tooltip text="Filter Syntax Help" />
                     </tooltip>
                     <graphic>
-                        <FontIcon iconLiteral="fas-question-circle" iconColor="#64748b" iconSize="11" />
+                        <FontIcon iconLiteral="fas-question-circle" iconColor="#64748b" />
                     </graphic>
                 </Button>
             </StackPane>
@@ -47,7 +48,7 @@
                     <Tooltip text="Apply Filter" />
                 </tooltip>
                 <graphic>
-                    <FontIcon iconLiteral="fas-play" iconColor="#0284c7" iconSize="11" />
+                    <FontIcon iconLiteral="fas-play" iconColor="#0284c7" />
                 </graphic>
             </Button>
             <Button fx:id="clearFilterBtn"
@@ -57,7 +58,7 @@
                     <Tooltip text="Clear Filter" />
                 </tooltip>
                 <graphic>
-                    <FontIcon iconLiteral="fas-eraser" iconColor="#64748b" iconSize="11" />
+                    <FontIcon iconLiteral="fas-eraser" iconColor="#64748b" />
                 </graphic>
             </Button>
             <Button fx:id="filterSettingsBtn"
@@ -67,25 +68,25 @@
                     <Tooltip text="Custom Filter" />
                 </tooltip>
                 <graphic>
-                    <FontIcon iconLiteral="fas-filter" iconColor="#64748b" iconSize="11" />
+                    <FontIcon iconLiteral="fas-filter" iconColor="#64748b" />
                 </graphic>
             </Button>
             <Button fx:id="saveBtn" text="Save"
-                    style="-fx-font-size: 11px; -fx-text-fill: #16a34a;"
+                    style="-fx-text-fill: #16a34a;"
                     onAction="#handleSaveChanges">
                 <graphic>
                     <FontIcon iconLiteral="fas-check" />
                 </graphic>
             </Button>
             <Button fx:id="cancelBtn" text="Cancel"
-                    style="-fx-font-size: 11px; -fx-text-fill: #dc2626;"
+                    style="-fx-text-fill: #dc2626;"
                     onAction="#handleRevertChanges">
                 <graphic>
                     <FontIcon iconLiteral="fas-times" />
                 </graphic>
             </Button>
             <Button fx:id="refreshBtn"
-                    style="-fx-font-size: 11px;"
+
                     onAction="#handleRefresh">
                 <tooltip>
                     <Tooltip text="Refresh" />
@@ -95,7 +96,7 @@
                 </graphic>
             </Button>
             <Button fx:id="columnsBtn"
-                    style="-fx-font-size: 11px;"
+
                     onAction="#handleShowColumnsMenu">
                 <tooltip>
                     <Tooltip text="Configure Columns" />
@@ -108,8 +109,8 @@
     </top>
 
     <left>
-        <VBox fx:id="modeSidebar" alignment="TOP_CENTER" prefWidth="54" spacing="4"
-              style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 1 0 0;">
+        <VBox fx:id="modeSidebar" alignment="TOP_CENTER" spacing="4"
+              style="-fx-pref-width: 4.3em; -fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 0 1 0 0;">
             <padding>
                 <Insets top="8" right="4" bottom="8" left="4" />
             </padding>
@@ -125,11 +126,11 @@
     <bottom>
         <VBox fx:id="bottomContainer"
               style="-fx-background-color: #f8fafc; -fx-border-color: #e2e8f0; -fx-border-width: 1 0 0 0;">
-            <HBox fx:id="actionsBar" alignment="CENTER_LEFT" spacing="6">
+            <FlowPane fx:id="actionsBar" alignment="CENTER_LEFT" hgap="5" vgap="4" style="-fx-font-size: 0.94em;">
                 <padding>
                     <Insets top="4" right="10" bottom="4" left="10" />
                 </padding>
-                <Button fx:id="addRowBtn" style="-fx-font-size: 11px;" onAction="#handleAddRow">
+                <Button fx:id="addRowBtn" onAction="#handleAddRow">
                     <tooltip>
                         <Tooltip text="Add Row" />
                     </tooltip>
@@ -137,7 +138,7 @@
                         <FontIcon iconLiteral="fas-plus" />
                     </graphic>
                 </Button>
-                <Button fx:id="duplicateRowBtn" style="-fx-font-size: 11px;" onAction="#handleDuplicateRow">
+                <Button fx:id="duplicateRowBtn" onAction="#handleDuplicateRow">
                     <tooltip>
                         <Tooltip text="Duplicate Row" />
                     </tooltip>
@@ -145,7 +146,7 @@
                         <FontIcon iconLiteral="fas-copy" />
                     </graphic>
                 </Button>
-                <Button fx:id="deleteRowBtn" style="-fx-font-size: 11px;" onAction="#handleDeleteRow">
+                <Button fx:id="deleteRowBtn" onAction="#handleDeleteRow">
                     <tooltip>
                         <Tooltip text="Delete Row" />
                     </tooltip>
@@ -153,44 +154,48 @@
                         <FontIcon iconLiteral="fas-minus" />
                     </graphic>
                 </Button>
-                <Separator orientation="VERTICAL" />
+                <Separator orientation="VERTICAL" style="-fx-pref-height: 1.5em;" />
                 <Button fx:id="firstPageBtn" onAction="#handleFirstPage">
+                    <tooltip><Tooltip text="First page" /></tooltip>
                     <graphic>
                         <FontIcon iconLiteral="fas-step-backward" />
                     </graphic>
                 </Button>
                 <Button fx:id="prevPageBtn" onAction="#handlePrevPage">
+                    <tooltip><Tooltip text="Previous page" /></tooltip>
                     <graphic>
                         <FontIcon iconLiteral="fas-chevron-left" />
                     </graphic>
                 </Button>
                 <Button fx:id="nextPageBtn" onAction="#handleNextPage">
+                    <tooltip><Tooltip text="Next page" /></tooltip>
                     <graphic>
                         <FontIcon iconLiteral="fas-chevron-right" />
                     </graphic>
                 </Button>
                 <Button fx:id="lastPageBtn" onAction="#handleLastPage">
+                    <tooltip><Tooltip text="Last page" /></tooltip>
                     <graphic>
                         <FontIcon iconLiteral="fas-step-forward" />
                     </graphic>
                 </Button>
-                <TextField fx:id="limitField" text="200" prefWidth="55"
-                           style="-fx-font-size: 11px; -fx-alignment: CENTER;"
+                <TextField fx:id="limitField" text="200" prefColumnCount="4"
+                           style="-fx-alignment: CENTER;"
                            onAction="#handleLimitChanged" />
                 <HBox alignment="CENTER" spacing="4">
-                    <FontIcon iconLiteral="fas-list-ol" iconSize="10" iconColor="#0284c7" />
+                    <FontIcon iconLiteral="fas-list-ol" iconColor="#0284c7" />
                     <Label fx:id="countLabel" text="0"
-                           style="-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #1e293b;" />
+                           style="-fx-font-weight: bold; -fx-text-fill: #1e293b;" />
                 </HBox>
-                <Separator orientation="VERTICAL" />
-                <MenuButton fx:id="exportBtn" text="Export data" style="-fx-font-size: 11px;">
+                <Separator orientation="VERTICAL" style="-fx-pref-height: 1.5em;" />
+                <MenuButton fx:id="exportBtn" text="Export data">
                     <graphic>
                         <FontIcon iconLiteral="fas-file-export" />
                     </graphic>
                 </MenuButton>
-            </HBox>
+            </FlowPane>
             <Label fx:id="statusLabel" text="Ready"
-                   style="-fx-font-size: 10px; -fx-text-fill: #64748b; -fx-padding: 2 10 4 10;" />
+                   style="-fx-font-size: 0.86em; -fx-text-fill: #64748b; -fx-padding: 2 10 4 10;" />
         </VBox>
     </bottom>
 </fx:root>

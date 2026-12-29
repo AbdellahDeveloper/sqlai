@@ -191,7 +191,7 @@ public class ProjectCardController {
         }
 
         Stage workspaceStage = new Stage();
-        workspaceStage.setOnHidden(hidden -> workspaceController.close());
+        workspaceController.attach(workspaceStage);
         workspaceStage.setTitle(UiConstants.APP_TITLE + " Workspace - " + toTitleCase(name) + " (" + path + ")");
         workspaceStage.setScene(new Scene(root, UiConstants.DEFAULT_SCENE_WIDTH, UiConstants.DEFAULT_SCENE_HEIGHT));
         workspaceStage.setMaximized(true);

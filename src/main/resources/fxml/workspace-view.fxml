@@ -4,6 +4,8 @@
 <?import javafx.scene.control.CheckMenuItem?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
@@ -12,24 +14,40 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.HBox?>
 
-<BorderPane prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.sqlai.core.ui.controllers.WorkspaceController">
+<BorderPane fx:id="workspaceRoot" prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.sqlai.core.ui.controllers.WorkspaceController">
 	<top>
-		<MenuBar>
-			<menus>
-				<Menu text="File" />
-				<Menu text="Window">
-					<items>
-							<CheckMenuItem fx:id="navigatorTabMenuItem" selected="true" text="Navigator" />
-							<CheckMenuItem fx:id="tableViewTabMenuItem" selected="true" text="Table View" />
-							<CheckMenuItem fx:id="sqlEditorTabMenuItem" selected="true" text="SQL Editor" />
-							<CheckMenuItem fx:id="aiAssistantTabMenuItem" selected="true" text="AI Assistant" />
-							<CheckMenuItem fx:id="terminalTabMenuItem" selected="true" text="Terminal" />
-							<CheckMenuItem fx:id="logTabMenuItem" selected="true" text="Log" />
-					</items>
-				</Menu>
-			</menus>
-		</MenuBar>
-	</top>
+        <MenuBar fx:id="menuBar">
+            <menus>
+                <Menu fx:id="fileMenu" text="File"/>
+                <Menu fx:id="editMenu" text="Edit"/>
+                <Menu fx:id="viewMenu" text="View">
+                    <items>
+                        <Menu text="Panels">
+                            <items>
+                                <CheckMenuItem fx:id="navigatorTabMenuItem" selected="true" text="Navigator"/>
+                                <CheckMenuItem fx:id="tableViewTabMenuItem" selected="true" text="Table View"/>
+                                <CheckMenuItem fx:id="sqlEditorTabMenuItem" selected="true" text="SQL Editor"/>
+                                <CheckMenuItem fx:id="aiAssistantTabMenuItem" selected="true" text="AI Assistant"/>
+                                <CheckMenuItem fx:id="terminalTabMenuItem" selected="true" text="Terminal"/>
+                                <CheckMenuItem fx:id="logTabMenuItem" selected="true" text="Log"/>
+                            </items>
+                        </Menu>
+                    </items>
+                </Menu>
+                <Menu fx:id="queryMenu" text="Query"/>
+                <Menu fx:id="databaseMenu" text="Database"/>
+                <Menu fx:id="aiMenu" text="AI"/>
+                <Menu text="Help">
+                    <items>
+                        <MenuItem text="About" onAction="#handleAbout"/>
+                    </items>
+                </Menu>
+            </menus>
+        </MenuBar>
+    </top>
+    <bottom>
+        <Label fx:id="sessionStatus" maxWidth="Infinity"/>
+    </bottom>
 
 	<center>
 		<SplitPane fx:id="rootSplitPane" dividerPositions="0.76" orientation="VERTICAL">
@@ -61,7 +79,7 @@
 									</Tab>
 								</tabs>
 							</TabPane>
-							
+
 							<HBox fx:id="editorActions" StackPane.alignment="TOP_RIGHT"
 								pickOnBounds="false" maxWidth="-Infinity" maxHeight="-Infinity" />
 						</StackPane>

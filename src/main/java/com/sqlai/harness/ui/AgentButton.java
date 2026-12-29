@@ -8,7 +8,8 @@ public final class AgentButton extends Button {
     private final FontIcon symbol = new FontIcon();
 
     public AgentButton() {
-        symbol.setIconSize(13);
+        fontProperty().addListener((obs, old, font) -> symbol.setIconSize((int) Math.round(font.getSize())));
+        symbol.setIconSize((int) Math.round(getFont().getSize()));
         setGraphic(symbol);
         setTooltip(new Tooltip());
         accessibleTextProperty().bind(getTooltip().textProperty());

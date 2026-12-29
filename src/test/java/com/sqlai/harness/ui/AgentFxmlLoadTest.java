@@ -151,6 +151,23 @@ class AgentFxmlLoadTest {
     }
 
     @Test
+    void workspaceDraftPreservesUnsentText() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-view.fxml"));
+            loader.load();
+            AgentViewController controller = loader.getController();
+            var input = (javafx.scene.control.TextArea) loader.getNamespace().get("promptInput");
+            input.setText("Check the index");
+            controller.draft("Explain this query\n\nSELECT 1");
+            assertTrue(input.getText().equals("Check the index\n\nExplain this query\n\nSELECT 1"));
+            assertTrue(!controller.isBusy());
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
     void referencesPreserveDraftAtCaret() throws Exception {
         var task = new java.util.concurrent.FutureTask<Void>(() -> {
             var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-view.fxml"));
@@ -347,5 +364,46 @@ class AgentFxmlLoadTest {
             }
         });
         done.get(20, TimeUnit.SECONDS);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void modelListsWrapAtWorkspaceZoom() throws Exception {
+        var task = new java.util.concurrent.FutureTask<Void>(() -> {
+            var size = new AgentWindowSize(20, new javafx.geometry.Rectangle2D(0, 0, 1100, 760));
+            var loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-settings-dialog.fxml"));
+            javafx.scene.layout.BorderPane root = loader.load();
+            var models = (javafx.scene.control.ListView<com.sqlai.harness.model.ModelConfig>) loader.getNamespace().get("modelsListView");
+            var model = com.sqlai.harness.model.ModelConfig.builder().name("antigravity/gemini-4-hydrogen-medium")
+                    .modelId("gemini-4-hydrogen-medium").provider(com.sqlai.harness.model.ModelProviderType.ANTIGRAVITY).build();
+            models.setItems(javafx.collections.FXCollections.observableArrayList(model));
+            size.apply(root, 78, 46);
+            new javafx.scene.Scene(root);
+            root.applyCss();
+            root.layout();
+            assertTrue(root.getWidth() <= size.bounds().getWidth());
+            assertTrue(root.getHeight() <= size.bounds().getHeight());
+            var picker = SearchPicker.create("Find model", "Search", java.util.Collections.nCopies(20, model), model, (m, q) -> true);
+            var pane = picker.getDialogPane();
+            size.apply(pane, 42, 19);
+            pane.resize(pane.getPrefWidth(), pane.getPrefHeight());
+            pane.applyCss();
+            pane.layout();
+            assertTrue(picker.isResizable());
+            for (var list : List.of(models, (javafx.scene.control.ListView<?>) pane.lookup(".list-view"))) {
+                var cell = list.lookupAll(".list-cell").stream().map(javafx.scene.control.ListCell.class::cast)
+                        .filter(c -> !c.isEmpty()).findFirst().orElseThrow();
+                assertTrue(cell.isWrapText());
+                assertTrue(list.lookupAll(".scroll-bar").stream()
+                        .filter(javafx.scene.control.ScrollBar.class::isInstance)
+                        .map(javafx.scene.control.ScrollBar.class::cast)
+                        .noneMatch(bar -> bar.getOrientation() == javafx.geometry.Orientation.HORIZONTAL && bar.isVisible()));
+                assertTrue(cell.getWidth() <= list.getWidth());
+                assertTrue(cell.getFont().getSize() >= 19);
+            }
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(20, TimeUnit.SECONDS);
     }
 }

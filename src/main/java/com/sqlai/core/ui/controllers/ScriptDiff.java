@@ -15,6 +15,7 @@ final class ScriptDiff extends StackPane {
     private final MonacoFX editor = new MonacoFX();
     private Change change;
     private boolean ready;
+    private int fontSize = 14;
 
     ScriptDiff(Change change) {
         this.change = change;
@@ -48,6 +49,7 @@ final class ScriptDiff extends StackPane {
                     review.setModel({original:beforeSql, modified:afterSql});
                     """);
                 ready = true;
+                setFontSize(fontSize);
                 show(this.change);
             } catch (RuntimeException ex) {
                 unavailable();
@@ -55,6 +57,13 @@ final class ScriptDiff extends StackPane {
         }));
         poll.setOnFinished(e -> unavailable());
         poll.play();
+    }
+
+    void setFontSize(int size) {
+        fontSize = size;
+        if (ready) {
+            editor.getWebEngine().executeScript("review.updateOptions({fontSize:" + size + "}); review.layout()");
+        }
     }
 
     private void unavailable() {

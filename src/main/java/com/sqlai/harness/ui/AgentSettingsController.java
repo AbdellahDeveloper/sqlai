@@ -75,6 +75,7 @@ public class AgentSettingsController {
     @FXML private Label cloudStatus;
     @FXML private Label cloudSource;
     @FXML private Button testCloud;
+    @FXML private Button resetCloud;
     @FXML private Button testModel;
 
     @FXML private TextField modelSearch;
@@ -122,7 +123,8 @@ public class AgentSettingsController {
         });
 
         modelsListView.setItems(selection.visible());
-        modelsListView.setCellFactory(CheckBoxListCell.forListView(selection::checkedProperty));
+        modelsListView.setCellFactory(view -> AgentWindowSize.wrap(view,
+                new CheckBoxListCell<>(selection::checkedProperty)));
         modelsListView.setPlaceholder(new Label("No matching models"));
         modelSearch.textProperty().addListener((obs, old, query) -> selection.search(query));
         var count = Bindings.size(selection.checkedIds());
@@ -396,13 +398,24 @@ public class AgentSettingsController {
         }));
     }
 
+    @FXML
+    private void openCloudflare() {
+        try {
+            java.awt.Desktop.getDesktop().browse(java.net.URI.create("https://dash.cloudflare.com/?to=/:account/ai/workers-ai"));
+        } catch (java.io.IOException | UnsupportedOperationException | SecurityException error) {
+            cloudStatus.setText("Could not open the browser. Visit dash.cloudflare.com.");
+        }
+    }
+
     private void refreshCloudflare() {
         cloudAccount.clear();
         cloudToken.clear();
         var settings = facade.cloudflare();
+        resetCloud.setVisible(settings.hasOverride());
+        resetCloud.setManaged(resetCloud.isVisible());
         try {
-            cloudSource.setText(settings.resolve().isEmpty() ? "No credentials configured. Local checks only."
-                    : settings.hasOverride() ? "Using encrypted personal credentials" : "Using environment credentials");
+            cloudSource.setText(settings.resolve().isEmpty() ? "Using local checks only."
+                    : settings.hasOverride() ? "Using your personal token." : "Currently using the free default token.");
         } catch (Exception e) {
             APPROVAL.error("Could not load Clef Flash credentials", e);
             cloudSource.setText("Credentials unavailable. Replace or reset them.");
@@ -420,7 +433,7 @@ public class AgentSettingsController {
             facade.clearSessionApprovals();
             refreshCloudflare();
             APPROVAL.success("Personal Clef Flash settings saved");
-            cloudStatus.setText("Personal credentials saved with encryption");
+            cloudStatus.setText("");
         } catch (Exception e) {
             APPROVAL.error("Could not save Clef Flash credentials", e);
             cloudStatus.setText("Could not save credentials. Check both fields and storage permissions.");
@@ -434,7 +447,7 @@ public class AgentSettingsController {
             facade.clearSessionApprovals();
             refreshCloudflare();
             APPROVAL.info("Personal Clef Flash settings removed");
-            cloudStatus.setText("Personal credentials removed");
+            cloudStatus.setText("");
         } catch (Exception e) {
             APPROVAL.error("Could not clear Clef Flash credentials", e);
             cloudStatus.setText("Could not clear saved credentials");

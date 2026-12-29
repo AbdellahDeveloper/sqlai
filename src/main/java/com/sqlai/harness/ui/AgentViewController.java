@@ -33,8 +33,8 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
+import com.sqlai.harness.llm.FreePiModel;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -172,6 +172,22 @@ public class AgentViewController {
         promptInput.insertText(caret, prefix + references + suffix);
     }
 
+    public void draft(String prompt) {
+        String existing = promptInput.getText();
+        promptInput.appendText((existing.isBlank() ? "" : "\n\n") + prompt);
+        promptInput.requestFocus();
+        promptInput.positionCaret(promptInput.getLength());
+    }
+
+    public boolean isBusy() {
+        return running || restoring;
+    }
+
+    public void selectDatabase(String database) {
+        databaseSelector.setValue(database);
+        databaseSelector.getEditor().setText(database);
+    }
+
     public void shutdown() {
         historyVersion++;
         facade.cancelCurrentRun();
@@ -298,8 +314,8 @@ public class AgentViewController {
     }
 
     public void refreshSelectors() {
-        String previous = selectedModel == null ? null : selectedModel.getId();
-        cachedModels = facade.listModels();
+        String previous = selectedModel == null || FreePiModel.shared(selectedModel) ? null : selectedModel.getId();
+        cachedModels = facade.availableModels();
         selectModel(previous);
     }
 
@@ -307,7 +323,12 @@ public class AgentViewController {
         var defaultModel = cachedModels.stream().filter(ModelConfig::isDefault).findFirst()
                 .orElse(cachedModels.isEmpty() ? null : cachedModels.getFirst());
         selectedModel = cachedModels.stream().filter(m -> m.getId().equals(id)).findFirst().orElse(defaultModel);
-        modelSelector.setText(selectedModel == null ? "Select model" : selectedModel.toString());
+        boolean shared = FreePiModel.shared(selectedModel);
+        modelSelector.setText(selectedModel == null ? "Select model" :
+                shared ? selectedModel.getName() : selectedModel.toString());
+        modelSelector.getTooltip().setText(shared
+                ? "Shared testing model. FreePI receives your prompts and tool results. Avoid sensitive data."
+                : "Search and select a model");
     }
 
     @FXML
@@ -577,10 +598,11 @@ public class AgentViewController {
     }
 
     @FXML
-    private void handleOpenSettings() {
+    public void handleOpenSettings() {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/agent/agent-settings-dialog.fxml"));
-            Parent root = loader.load();
+            javafx.scene.layout.BorderPane root = loader.load();
+            AgentWindowSize.from(sendButton).apply(root, 78, 46);
             AgentSettingsController controller = loader.getController();
             controller.setFacade(facade, this::refreshSelectors);
 

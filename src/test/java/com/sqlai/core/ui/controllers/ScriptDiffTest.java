@@ -35,7 +35,9 @@ class ScriptDiffTest {
             poll.getKeyFrames().add(new KeyFrame(Duration.millis(200), e -> {
                 if (Boolean.TRUE.equals(engine.executeScript("typeof review !== 'undefined' && !!review.getLineChanges() && review.getLineChanges().length > 0"))) {
                     poll.stop();
-                    result.complete(true);
+                    diff.setFontSize(19);
+                    result.complete(Boolean.TRUE.equals(engine.executeScript(
+                            "review.getModifiedEditor().getOption(monaco.editor.EditorOption.fontSize) === 19")));
                 }
             }));
             poll.setOnFinished(e -> result.complete(false));

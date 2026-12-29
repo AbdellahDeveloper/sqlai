@@ -6,23 +6,17 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import com.sqlai.core.db.model.ForeignKey;
 
-import javafx.geometry.Pos;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.layout.HBox;
 import javafx.scene.paint.Paint;
 
-public class DatabaseTreeCell extends TreeCell<DatabaseTreeNode> {
+public class DatabaseTreeCell extends ExplorerTreeCell<DatabaseTreeNode> {
 
-    private final HBox container = new HBox(6);
-    private final FontIcon icon = new FontIcon("fas-database");
-    private final Label nameLabel = new Label();
     private final Label subtitleLabel = new Label();
     private final BiConsumer<String, String> columnNavigator;
 
@@ -32,15 +26,9 @@ public class DatabaseTreeCell extends TreeCell<DatabaseTreeNode> {
 
     public DatabaseTreeCell(BiConsumer<String, String> columnNavigator) {
         this.columnNavigator = columnNavigator;
-        container.setAlignment(Pos.CENTER_LEFT);
-        icon.setIconSize(12);
-
-        nameLabel.setStyle(
-                "-fx-font-size: 12px; -fx-text-fill: #27272a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
-        subtitleLabel.setStyle(
-                "-fx-font-size: 11px; -fx-text-fill: #71717a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
-
-        container.getChildren().addAll(icon, nameLabel, subtitleLabel);
+        subtitleLabel.setStyle("-fx-font-size: 0.92em; -fx-opacity: 0.8;");
+        subtitleLabel.textFillProperty().bind(textFillProperty());
+        container.getChildren().add(subtitleLabel);
 
         setOnContextMenuRequested(event -> {
             if (getTreeItem() != null && getTreeView() != null) {
@@ -266,7 +254,7 @@ public class DatabaseTreeCell extends TreeCell<DatabaseTreeNode> {
             case COLUMN_PK -> setIcon("fas-key", "#f59e0b");
             case COLUMN_FK -> setIcon("fas-link", "#0284c7");
             case COLUMN_PK_FK -> setIcon("fas-key", "#059669");
-            case COLUMN -> setIcon("fas-circle", "#64748b", 8);
+            case COLUMN -> setIcon("fas-circle", "#64748b");
             case FKS_FOLDER -> setIcon("fas-link", "#ea580c");
             case FOREIGN_KEY -> setIcon("fas-external-link-alt", "#ea580c");
             case REFERENCES_FOLDER -> setIcon("fas-sign-in-alt", "#10b981");
@@ -282,12 +270,8 @@ public class DatabaseTreeCell extends TreeCell<DatabaseTreeNode> {
     }
 
     private void setIcon(String literal, String color) {
-        setIcon(literal, color, 12);
-    }
-
-    private void setIcon(String literal, String color, int size) {
         icon.setIconLiteral(literal);
-        icon.setIconSize(size);
+        resizeContent();
         icon.setIconColor(Paint.valueOf(color));
     }
 }

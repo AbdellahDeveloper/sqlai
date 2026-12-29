@@ -41,7 +41,6 @@ import javafx.application.Platform;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -52,7 +51,6 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
-import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.Clipboard;
@@ -141,7 +139,7 @@ public class SidebarController {
     private boolean dbExpanded = true;
     private boolean scriptsExpanded = true;
 
-    private final ConnectionScope connections = new ConnectionScope();
+    private ConnectionScope connections = new ConnectionScope();
     private final ExecutorService backgroundExecutor = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "sidebar-metadata-worker");
         t.setDaemon(true);
@@ -515,10 +513,14 @@ public class SidebarController {
     }
 
     public void initProject(Project project) {
+        initProject(project, project == null ? null : project.getDatabaseName());
+    }
+
+    public void initProject(Project project, String database) {
         if (project == null)
             return;
-        if (project.getDatabaseName() != null && !project.getDatabaseName().isBlank()) {
-            this.databaseName = project.getDatabaseName();
+        if (database != null && !database.isBlank()) {
+            this.databaseName = database;
             updateDatabaseTitle();
         }
 
@@ -534,22 +536,16 @@ public class SidebarController {
         if (providerOpt.isPresent()) {
             DatabaseProvider provider = providerOpt.get();
             this.databaseProvider = provider;
-            ConnectionConfig config;
-            if (project.getConnectionString() != null && !project.getConnectionString().isBlank()) {
-                config = new ConnectionConfig(project.getConnectionString());
-            } else {
-                config = new ConnectionConfig(
-                        project.getHost(),
-                        project.getPort(),
-                        project.getDatabaseName(),
-                        project.getUsername(),
-                        project.getPassword() != null && !project.getPassword().isEmpty(),
-                        project.getPassword());
-            }
-
+            ConnectionConfig config = project.connectionConfig();
+            var previous = connections;
+            var current = new ConnectionScope();
+            connections = current;
+            metadataRepository = null;
+            refreshDatabase();
+            Thread.startVirtualThread(previous::close);
             CompletableFuture.supplyAsync(() -> {
                 try {
-                    Connection conn = connections.track(provider.createConnection(config)).connection();
+                    Connection conn = current.track(provider.openDatabase(config, database, false)).connection();
                     var repository = MetadataRepository.forProvider(provider, conn);
                     CONNECTION.success("Connected to " + provider.getDisplayName(), project.getName());
                     return repository;
@@ -558,8 +554,8 @@ public class SidebarController {
                     return null;
                 }
             }, backgroundExecutor).thenAcceptAsync(repo -> {
-                if (repo != null && !backgroundExecutor.isShutdown()) {
-                    setMetadataRepository(provider, repo, project.getDatabaseName());
+                if (repo != null && current == connections && !backgroundExecutor.isShutdown()) {
+                    setMetadataRepository(provider, repo, database);
                 }
             }, Platform::runLater);
         }
@@ -1976,18 +1972,8 @@ public class SidebarController {
         return false;
     }
 
-    private class ScriptFileTreeCell extends TreeCell<File> {
-        private final HBox container = new HBox(6);
-        private final FontIcon icon = new FontIcon("fas-file");
-        private final Label nameLabel = new Label();
-
+    private class ScriptFileTreeCell extends ExplorerTreeCell<File> {
         ScriptFileTreeCell() {
-            container.setAlignment(Pos.CENTER_LEFT);
-            icon.setIconSize(12);
-            nameLabel.setStyle(
-                    "-fx-font-size: 12px; -fx-text-fill: #27272a; -fx-font-family: 'Segoe UI', system-ui, sans-serif;");
-            container.getChildren().addAll(icon, nameLabel);
-
             setOnDragDetected(event -> {
                 if (getItem() == null) {
                     return;

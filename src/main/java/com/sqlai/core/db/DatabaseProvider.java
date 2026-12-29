@@ -42,6 +42,10 @@ public interface DatabaseProvider {
         }
     }
 
+    default String formatSql(String sql) {
+        return com.github.vertical_blank.sqlformatter.SqlFormatter.format(sql);
+    }
+
     default String explainSql(String sql) {
         return "EXPLAIN " + sql;
     }
