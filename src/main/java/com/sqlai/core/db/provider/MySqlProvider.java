@@ -11,6 +11,7 @@ import java.util.Properties;
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.MetadataRepository;
 import com.sqlai.core.db.MySqlMetadataRepository;
+import com.sqlai.core.db.connections.ConnectionLog;
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.db.exception.IDatabaseExceptionHandler;
 import com.sqlai.core.db.exception.MySqlDatabaseExceptionHandler;
@@ -68,12 +69,14 @@ public class MySqlProvider implements DatabaseProvider {
 
     @Override
     public Connection createConnection(ConnectionConfig config) throws SQLException {
-        return DriverManager.getConnection(buildConnectionUrl(config), buildConnectionProperties(config, false));
+        return ConnectionLog.open(this, config,
+                () -> DriverManager.getConnection(buildConnectionUrl(config), buildConnectionProperties(config, false)));
     }
 
     @Override
     public Connection createScriptConnection(ConnectionConfig config) throws SQLException {
-        return DriverManager.getConnection(buildConnectionUrl(config), buildConnectionProperties(config, true));
+        return ConnectionLog.open(this, config,
+                () -> DriverManager.getConnection(buildConnectionUrl(config), buildConnectionProperties(config, true)));
     }
 
     @Override

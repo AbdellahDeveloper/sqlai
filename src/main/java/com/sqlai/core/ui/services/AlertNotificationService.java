@@ -51,7 +51,8 @@ public final class AlertNotificationService implements INotificationService {
         display(NotificationType.ERROR, message, throwable);
     }
 
-    private void display(NotificationType type, String message, Throwable throwable) {
+    /** Shows the popup without adding a Log tab entry. Use when the failure was already logged elsewhere. */
+    public void display(NotificationType type, String message, Throwable throwable) {
         runOnFxThread(() -> {
             AlertType alertType = mapAlertType(type);
             Alert alert = new Alert(alertType);

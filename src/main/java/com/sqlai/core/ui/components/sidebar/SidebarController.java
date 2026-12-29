@@ -29,6 +29,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import com.sqlai.core.db.DatabaseProvider;
 import com.sqlai.core.db.DatabaseRegistry;
 import com.sqlai.core.db.MetadataRepository;
+import com.sqlai.core.db.connections.ConnectionLog;
 import com.sqlai.core.db.dto.ConnectionConfig;
 import com.sqlai.core.db.model.Column;
 import com.sqlai.core.db.model.Constraint;
@@ -551,7 +552,8 @@ public class SidebarController {
                 try {
                     Connection conn = connections.track(provider.createConnection(config)).connection();
                     var repository = MetadataRepository.forProvider(provider, conn);
-                    CONNECTION.success("Connected to " + provider.getDisplayName(), project.getName());
+                    CONNECTION.success("Connected to " + provider.getDisplayName(), project.getName() + " - "
+                            + ConnectionLog.describe(provider, config) + " - " + ConnectionLog.serverVersion(conn));
                     return repository;
                 } catch (Exception e) {
                     CONNECTION.error("Could not open the database explorer", e);
