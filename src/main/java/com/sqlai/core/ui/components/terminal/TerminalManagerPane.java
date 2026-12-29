@@ -64,7 +64,12 @@ public class TerminalManagerPane extends SplitPane {
 		getItems().addAll(terminalHost, sidebar);
 		setDividerPositions(0.8);
 
-		createTerminal();
+		sceneProperty().flatMap(javafx.scene.Scene::windowProperty)
+				.flatMap(javafx.stage.Window::showingProperty).subscribe(showing -> {
+					if (Boolean.TRUE.equals(showing) && nextTerminalIndex == 1 && !workers.isShutdown()) {
+						createTerminal();
+					}
+				});
 	}
 
 	/**

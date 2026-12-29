@@ -105,7 +105,7 @@ class AgentHarnessTest {
                 }
         );
 
-        harness.run(req, bus).get();
+        harness.run(req, bus).get(10, java.util.concurrent.TimeUnit.SECONDS);
 
         assertEquals(mode != ApprovalMode.FULL, approvalCalled.get());
         approvalCalled.set(false);
@@ -163,7 +163,7 @@ class AgentHarnessTest {
                 null
         );
 
-        harness.run(req, new HarnessEventBus()).get();
+        harness.run(req, new HarnessEventBus()).get(10, java.util.concurrent.TimeUnit.SECONDS);
         assertFalse(Files.exists(tempDir.resolve("scripts/blocked.sql")));
     }
 

@@ -29,7 +29,8 @@ public final class SqlScripts {
         }
         try {
             var attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            if (attributes.isSymbolicLink() || attributes.isOther() || !path.toRealPath().equals(path.toAbsolutePath().normalize())) {
+            if (attributes.isSymbolicLink() || attributes.isOther()
+                    || !path.toRealPath().equals(path.toRealPath(LinkOption.NOFOLLOW_LINKS))) {
                 throw new SecurityException("Linked paths are not allowed in SQL Scripts");
             }
         } catch (IOException e) {
