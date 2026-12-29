@@ -2,6 +2,8 @@ package com.sqlai.harness.llm;
 
 import com.sqlai.harness.ProviderEnvironment;
 import com.sqlai.harness.model.ModelProviderType;
+import com.sqlai.harness.model.ModelConfig;
+import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -13,6 +15,23 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FreePiModelTest {
+    @Test
+    void freshInstallIncludesDemoAndHonorsPersonalDefaults(@TempDir Path dir) throws Exception {
+        var clean = new ProviderEnvironment(dir, Map.of());
+        var shared = FreePiModel.available(List.of(), clean).getFirst();
+        assertTrue(FreePiModel.shared(shared));
+        assertTrue(shared.isDefault());
+        assertFalse(shared.getApiKey().isBlank());
+        var settings = clean.read("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN");
+        assertTrue(settings.getProperty("CLOUDFLARE_ACCOUNT_ID", "").matches("[a-fA-F0-9]{32}"));
+        assertFalse(settings.getProperty("CLOUDFLARE_API_TOKEN", "").isBlank());
+        var personal = ModelConfig.builder().modelId("personal").name("Personal").build();
+        assertTrue(FreePiModel.available(List.of(personal), clean).getFirst().isDefault());
+        var preferred = personal.toBuilder().isDefault(true).build();
+        assertEquals(List.of(preferred), FreePiModel.available(List.of(preferred), clean)
+                .stream().filter(ModelConfig::isDefault).toList());
+    }
+
     @Test
     void usesConfiguredKeyAndRedactsErrors(@TempDir Path dir) throws Exception {
         Files.writeString(dir.resolve(".env"), "FREEPI_API_KEY=example-key");

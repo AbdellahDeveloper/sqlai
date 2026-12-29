@@ -18,6 +18,7 @@ import com.sqlai.harness.model.ReasoningEffort;
 import com.sqlai.harness.risk.CloudflareSettings.Credentials;
 import com.sqlai.harness.risk.ClefFlashRiskClassifier;
 import com.sqlai.harness.llm.ModelConnectionTest;
+import com.sqlai.harness.llm.FreePiModel;
 import com.sqlai.harness.llm.OllamaService;
 import javafx.beans.binding.Bindings;
 import javafx.scene.control.Alert;
@@ -78,6 +79,7 @@ public class AgentSettingsController {
     @FXML private Button testCloud;
     @FXML private Button resetCloud;
     @FXML private Button testModel;
+    @FXML private javafx.scene.layout.VBox modelForm;
     @FXML private Button discoverOllama;
 
     @FXML private TextField modelSearch;
@@ -129,17 +131,34 @@ public class AgentSettingsController {
 
         modelsListView.setItems(selection.visible());
         modelsListView.setCellFactory(view -> AgentWindowSize.wrap(view,
-                new CheckBoxListCell<>(selection::checkedProperty)));
+                new CheckBoxListCell<ModelConfig>(selection::checkedProperty) {
+                    @Override
+                    public void updateItem(ModelConfig item, boolean empty) {
+                        super.updateItem(item, empty);
+                        if (!empty && FreePiModel.shared(item)) {
+                            setGraphic(null);
+                            setText(item.getName());
+                        }
+                    }
+                }));
         modelsListView.setPlaceholder(new Label("No matching models"));
         modelSearch.textProperty().addListener((obs, old, query) -> selection.search(query));
         var count = Bindings.size(selection.checkedIds());
         removeChecked.textProperty().bind(count.asString("(%d)"));
         removeChecked.disableProperty().bind(count.isEqualTo(0));
         clearChecked.disableProperty().bind(removeChecked.disableProperty());
-        selectVisible.disableProperty().bind(Bindings.isEmpty(selection.visible()));
+        selectVisible.disableProperty().bind(Bindings.isEmpty(selection.removable()));
         modelsListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, selected) -> {
-            if (selected != null) {
+            boolean shared = FreePiModel.shared(selected);
+            modelForm.setVisible(!shared);
+            modelForm.setManaged(!shared);
+            if (shared) {
+                modelStatusLabel.setText(selected.getName() + (selected.isDefault() ? " - Default" : "")
+                        + "\nBuilt-in model. FreePI receives prompts and tool results.");
+            } else if (selected != null) {
                 populateModelForm(selected);
+            } else if (FreePiModel.shared(oldVal)) {
+                modelStatusLabel.setText("");
             }
         });
         updateProviderFields(ModelProviderType.OPENAI);
@@ -150,13 +169,15 @@ public class AgentSettingsController {
         this.onChanged = onChanged;
         refreshCloudflare();
         refreshLists();
+        selection.visible().stream().filter(ModelConfig::isDefault).findFirst()
+                .ifPresent(modelsListView.getSelectionModel()::select);
     }
 
     private void refreshLists() {
         if (facade == null) {
             return;
         }
-        selection.replace(facade.listModels());
+        selection.replace(facade.availableModels());
     }
 
     private void updateProviderFields(ModelProviderType provider) {

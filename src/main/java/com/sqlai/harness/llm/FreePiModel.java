@@ -22,9 +22,16 @@ public final class FreePiModel {
     }
 
     public static List<ModelConfig> available(List<ModelConfig> personal) {
+        return available(personal, new ProviderEnvironment(Path.of("."), System.getenv()));
+    }
+
+    static List<ModelConfig> available(List<ModelConfig> personal, ProviderEnvironment environment) {
         var models = new ArrayList<>(personal);
         try {
-            resolve(new ProviderEnvironment(Path.of("."), System.getenv())).ifPresent(models::add);
+            resolve(environment).ifPresent(model -> {
+                boolean useDefault = personal.stream().noneMatch(ModelConfig::isDefault);
+                models.addFirst(model.toBuilder().isDefault(useDefault).build());
+            });
         } catch (IOException | IllegalArgumentException e) {
             com.sqlai.core.logging.LogCategory.MODEL.warning("Could not load FreePI", "Check the shared model configuration");
         }
