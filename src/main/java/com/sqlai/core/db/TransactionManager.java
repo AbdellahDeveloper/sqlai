@@ -7,16 +7,31 @@ import com.sqlai.core.db.dto.ConnectionConfig;
 
 public class TransactionManager {
 
-	
+
     private Connection connection;
     private DatabaseProvider provider;
 
     private boolean autoCommit = true;
+    private boolean shutdown;
+
+    public synchronized void shutdown() {
+        shutdown = true;
+        close();
+    }
+
+    public synchronized void reconnect(DatabaseProvider provider, ConnectionConfig config) throws SQLException {
+        if (!autoCommit) {
+            throw new SQLException("Commit or roll back and enable Auto-Commit before reconnecting.");
+        }
+        close();
+        getConnection(provider, config);
+    }
 
     public synchronized Connection getConnection(
             DatabaseProvider newProvider,
             ConnectionConfig config) throws SQLException {
 
+        if (shutdown) throw new SQLException("SQL session closed");
         if (connection == null
                 || connection.isClosed()
                 || !connection.isValid(2)
@@ -27,7 +42,7 @@ public class TransactionManager {
             provider = newProvider;
             connection = provider.createScriptConnection(config);
 
-            
+
             connection.setAutoCommit(autoCommit);
         }
 
@@ -49,7 +64,7 @@ public class TransactionManager {
         connection.commit();
     }
 
-    
+
     public synchronized void rollback() throws SQLException {
         checkConnection();
         connection.rollback();
@@ -67,7 +82,7 @@ public class TransactionManager {
                     connection.close();
                 }
             } catch (SQLException e) {
-                e.printStackTrace();
+                com.sqlai.core.logging.LogCategory.SQL.error("Could not close SQL session", e);
             }
         }
 

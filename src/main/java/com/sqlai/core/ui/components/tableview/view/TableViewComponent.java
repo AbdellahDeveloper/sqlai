@@ -1,5 +1,7 @@
 package com.sqlai.core.ui.components.tableview.view;
 
+import static com.sqlai.core.logging.LogCategory.TABLE;
+
 import com.sqlai.core.ui.components.tableview.command.*;
 import com.sqlai.core.ui.components.tableview.dialect.DatabaseDialectStrategy;
 import com.sqlai.core.ui.components.tableview.dialect.DialectStrategyFactory;
@@ -36,7 +38,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-public class TableViewComponent extends BorderPane {
+public class TableViewComponent extends BorderPane implements AutoCloseable {
+    private boolean closed;
 
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -105,11 +108,11 @@ public class TableViewComponent extends BorderPane {
         wireCallbacks();
         loadData();
     }
-    
+
     public void exportAsCsv() {
         handleExport(ExportFormat.CSV);
     }
-    
+
     public void setRowLimit(int limit) {
 
         if (limit <= 0) {
@@ -402,8 +405,16 @@ public class TableViewComponent extends BorderPane {
         updatePaginationButtons();
     }
 
+    @Override
+    public void close() {
+        closed = true;
+        if (service != null) {
+            service.close();
+        }
+    }
+
     public void loadData() {
-        if (readOnlyResult || service == null) {
+        if (closed || readOnlyResult || service == null) {
             return;
         }
         centerContainer.getChildren().setAll(loadingIndicator);
@@ -419,13 +430,18 @@ public class TableViewComponent extends BorderPane {
                 .offset(currentPage * pageSize)
                 .build();
 
-        service.fetchData(request, dialect).thenAcceptAsync(this::displayQueryResult, Platform::runLater)
+        service.fetchData(request, dialect).thenAcceptAsync(result -> {
+            if (closed) return;
+            displayQueryResult(result);
+            TABLE.success("Table data loaded", tableName + " - " + result.rows().size() + " rows - " + result.queryTimeMs() + " ms");
+        }, Platform::runLater)
                 .exceptionallyAsync(ex -> {
+            if (closed) return null;
             Throwable root = unwrapException(ex);
             centerContainer.getChildren().setAll(activeStrategy.getViewNode());
             statusLabel.setText("Error: " + root.getMessage());
             updatePaginationButtons();
-            AlertNotificationService.getInstance().show(NotificationType.ERROR,
+            AlertNotificationService.getInstance().show(TABLE, NotificationType.ERROR,
                     "Failed to query table: " + root.getMessage(), root);
             return null;
         }, Platform::runLater);
@@ -628,17 +644,18 @@ public class TableViewComponent extends BorderPane {
     private void commitChanges() {
         try (Connection conn = connectionSupplier.getConnection()) {
             commandManager.commitAll(conn);
-            AlertNotificationService.getInstance().show(NotificationType.SUCCESS,
+            AlertNotificationService.getInstance().show(TABLE, NotificationType.SUCCESS,
                     "Changes saved to database successfully.");
             loadData();
         } catch (SQLException ex) {
-            AlertNotificationService.getInstance().show(NotificationType.ERROR,
+            AlertNotificationService.getInstance().show(TABLE, NotificationType.ERROR,
                     "Failed to save changes: " + ex.getMessage(), ex);
         }
     }
 
     private void revertChanges() {
         commandManager.rollbackAll();
+        TABLE.info("Pending table edits discarded", tableName);
         loadData();
     }
 
@@ -657,10 +674,10 @@ public class TableViewComponent extends BorderPane {
         if (file != null) {
             try {
                 Files.writeString(file.toPath(), exported, StandardCharsets.UTF_8);
-                AlertNotificationService.getInstance().show(NotificationType.SUCCESS,
+                AlertNotificationService.getInstance().show(TABLE, NotificationType.SUCCESS,
                         "Exported successfully to " + file.getName());
             } catch (IOException ex) {
-                AlertNotificationService.getInstance().show(NotificationType.ERROR,
+                AlertNotificationService.getInstance().show(TABLE, NotificationType.ERROR,
                         "Failed to export: " + ex.getMessage(), ex);
             }
         }

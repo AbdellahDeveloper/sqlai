@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.sqlai.core.ui.components.LogView?>
 <?import javafx.scene.control.CheckMenuItem?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuBar?>
@@ -17,8 +18,7 @@
 	<top>
 	    <MenuBar>
 	        <menus>
-	
-	            <!-- FILE MENU -->
+
 	            <Menu text="File">
 	                <items>
 	                    <MenuItem text="Open SQL Script"
@@ -33,8 +33,7 @@
 	                              onAction="#handleExit"/>
 	                </items>
 	            </Menu>
-	
-	            <!-- EDIT MENU -->
+
 	            <Menu text="Edit">
 	                 <items>
 					    <MenuItem text="Undo"
@@ -42,124 +41,118 @@
 					    <MenuItem text="Redo"
 					              onAction="#handleRedo"/>
 					    <SeparatorMenuItem/>
-					
-					    <MenuItem text="Cut" 
+
+					    <MenuItem text="Cut"
 					              onAction="#handleCut"/>
-					    <MenuItem text="Copy" 
+					    <MenuItem text="Copy"
 					              onAction="#handleCopy"/>
 					    <MenuItem text="Paste"
 					              onAction="#handlePaste"/>
-					    <MenuItem text="Delete" 
+					    <MenuItem text="Delete"
 					              onAction="#handleDelete"/>
 					    <SeparatorMenuItem/>
-					
-					    <MenuItem text="Find" 
+
+					    <MenuItem text="Find"
 					              onAction="#handleFind"/>
 					    <MenuItem text="Preferences"
 					              onAction="#handlePreferences"/>
 					 </items>
                 </Menu>
-	
-	            <!-- VIEW MENU -->
+
 	            <Menu text="View">
                      <items>
 
-				        <!-- Return to Home -->
 				        <MenuItem fx:id="homeMenuItem"
                                   text="Home UI Option"
                                   onAction="#handleHome"/>
-				
+
 				        <SeparatorMenuItem/>
-				
-				        <!-- Panels submenu -->
+
 				        <Menu text="Panels">
 				            <items>
-				
+
 				                <CheckMenuItem
 				                    fx:id="navigatorTabMenuItem"
 				                    selected="true"
 				                    text="Navigator"/>
-				
+
 				                <CheckMenuItem
 				                    fx:id="tableViewTabMenuItem"
 				                    selected="true"
 				                    text="Table View"/>
-				
+
 				                <CheckMenuItem
 				                    fx:id="sqlEditorTabMenuItem"
 				                    selected="true"
 				                    text="SQL Editor"/>
-				
+
 				                <CheckMenuItem
 				                    fx:id="aiAssistantTabMenuItem"
 				                    selected="true"
 				                    text="AI Assistant"/>
-				
+
 				                <CheckMenuItem
 				                    fx:id="terminalTabMenuItem"
 				                    selected="true"
 				                    text="Terminal"/>
-				
+
 				                <CheckMenuItem
 				                    fx:id="logTabMenuItem"
 				                    selected="true"
 				                    text="Log"/>
-				
+
 				            </items>
 				        </Menu>
-				
+
 				    </items>
 				</Menu>
-			
-	            <!-- QUERY MENU -->
+
 	           <Menu text="Query">
 				    <items>
-				
+
 				        <MenuItem text="Limit Rows"
 				                     onAction="#handleLimitRows"/>
-				
+
 				        <MenuItem text="Reconnect to the server"
 				                     onAction="#handleReconnect"/>
-				
+
 				        <SeparatorMenuItem/>
-				
+
 				        <CheckMenuItem fx:id="autoCommitMenuItem"
 				                       text="Auto-Commit Transaction"
 				                       selected="true"
 				                       onAction="#handleAutoCommit"/>
-				
+
 				        <MenuItem text="Commit Transaction"
 				                     onAction="#handleCommit"/>
-				   
+
 				        <MenuItem text="Rollback Transaction"
 				                     onAction="#handleRollback"/>
-				  
+
 				        <SeparatorMenuItem/>
-				
+
 				        <MenuItem text="Export Result as CSV"
 				                     onAction="#handleExportCsv"/>
-				  
+
 				    </items>
 				</Menu>
-	            <!-- DATABASE MENU -->
 	           <Menu text="Database">
 				    <items>
 				        <MenuItem text="Server Status"
 				                  onAction="#handleServerStatus"/>
-				
+
 				        <MenuItem text="Connect to DB"
 				                  onAction="#handleConnectToDB"/>
 				    </items>
 				</Menu>
-	
-	            <!-- HELP MENU -->
+
 	            <Menu text="Help">
 				    <items>
 				        <MenuItem text="About"
 				                  onAction="#handleAbout"/>
 				    </items>
             </Menu>
-	
+
 	        </menus>
 	    </MenuBar>
 	</top>
@@ -194,7 +187,7 @@
 									</Tab>
 								</tabs>
 							</TabPane>
-							
+
 							<HBox fx:id="editorActions" StackPane.alignment="TOP_RIGHT"
 								pickOnBounds="false" maxWidth="-Infinity" maxHeight="-Infinity" />
 						</StackPane>
@@ -203,7 +196,7 @@
 							<tabs>
 								<Tab fx:id="aiAssistantTab" closable="false" text="AI Assistant">
 									<content>
-										<AnchorPane />
+										<fx:include fx:id="agentView" source="agent/agent-view.fxml" />
 									</content>
 								</Tab>
 							</tabs>
@@ -220,7 +213,7 @@
 						</Tab>
 						<Tab fx:id="logTab" closable="false" text="Log">
 							<content>
-								<AnchorPane />
+								<LogView />
 							</content>
 						</Tab>
 					</tabs>

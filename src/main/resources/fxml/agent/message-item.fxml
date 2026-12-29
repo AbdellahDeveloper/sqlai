@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import com.sqlai.harness.ui.AgentButton?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="cardRoot" minWidth="0" spacing="4.0" styleClass="msg-card-assistant" stylesheets="@../../styles/agent.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.sqlai.harness.ui.MessageItemController">
+    <HBox alignment="CENTER_LEFT" spacing="6.0">
+        <Label fx:id="roleLabel" minWidth="-Infinity" text="Assistant" styleClass="msg-role-label" />
+        <Region HBox.hgrow="ALWAYS" />
+        <Label fx:id="metaLabel" text="" styleClass="message-meta" wrapText="true" textAlignment="RIGHT" />
+        <AgentButton onAction="#copyMessage" icon="fas-copy" hint="Copy message" />
+    </HBox>
+    <Label fx:id="bodyLabel" text="" wrapText="true" styleClass="msg-body-label" />
+</VBox>

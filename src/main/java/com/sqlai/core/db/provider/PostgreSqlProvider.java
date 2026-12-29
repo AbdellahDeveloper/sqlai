@@ -1,5 +1,7 @@
 package com.sqlai.core.db.provider;
 
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -17,6 +19,23 @@ import com.sqlai.core.ui.services.NotificationType;
 public class PostgreSqlProvider implements DatabaseProvider {
 
     private final IDatabaseExceptionHandler exceptionHandler = new PostgreSqlDatabaseExceptionHandler();
+
+    @Override
+    public String readOnlyTransactionSql() {
+        return "SET TRANSACTION READ ONLY";
+    }
+
+    @Override
+    public boolean commitsDdlImmediately() {
+        return false;
+    }
+
+    @Override
+    public void selectDatabase(Connection connection, String name) throws SQLException {
+        if (!name.equals(connection.getCatalog())) {
+            throw new SQLException("Choose a connection to the requested PostgreSQL database");
+        }
+    }
 
     @Override
     public String getId() {
@@ -44,6 +63,24 @@ public class PostgreSqlProvider implements DatabaseProvider {
     }
 
     @Override
+    public Connection openDatabase(ConnectionConfig config, String database, boolean script) throws SQLException {
+        if (database == null || database.isBlank()) {
+            return createConnection(config);
+        }
+        String encoded = java.net.URLEncoder.encode(database, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        if (config.isConnectionString()) {
+            String url = config.getConnectionString();
+            var matcher = java.util.regex.Pattern.compile("^(jdbc:postgresql:(?://[^/?]+/)?)[^?]*(.*)$").matcher(url);
+            if (!matcher.matches()) {
+                throw new SQLException("Unsupported PostgreSQL connection URL");
+            }
+            return DriverManager.getConnection(matcher.group(1) + encoded + matcher.group(2));
+        }
+        return createConnection(new ConnectionConfig(config.getHost(), config.getPort(), encoded,
+                config.getUsername(), config.hasPassword(), config.getPassword()));
+    }
+
+    @Override
     public Connection createConnection(ConnectionConfig config) throws SQLException {
         if (config.isConnectionString()) {
             return DriverManager.getConnection(config.getConnectionString());
@@ -58,7 +95,7 @@ public class PostgreSqlProvider implements DatabaseProvider {
         long startTime = System.currentTimeMillis();
         try (Connection connection = createConnection(config)) {
             long latency = System.currentTimeMillis() - startTime;
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(CONNECTION,
                     NotificationType.SUCCESS,
                     "Successfully connected to PostgreSQL database in " + latency + " ms.");
             return true;

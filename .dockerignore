@@ -4,3 +4,7 @@ target/
 build/
 .idea/
 *.iml
+.env
+.env.*
+.security/
+projects/

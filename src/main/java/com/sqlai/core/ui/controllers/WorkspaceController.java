@@ -1,5 +1,11 @@
 package com.sqlai.core.ui.controllers;
 
+import com.sqlai.core.db.ConnectionScope;
+import static com.sqlai.core.logging.LogCategory.PROJECT;
+import static com.sqlai.core.logging.LogCategory.SQL;
+import static com.sqlai.core.logging.LogCategory.SCHEMA;
+import static com.sqlai.core.logging.LogCategory.FILE;
+
 import java.io.File;
 import javafx.stage.FileChooser;
 import java.io.IOException;
@@ -47,6 +53,9 @@ import com.sqlai.core.ui.components.tableview.view.TableViewComponent;
 import com.sqlai.core.ui.components.terminal.TerminalManagerPane;
 import com.sqlai.core.ui.services.AlertNotificationService;
 import com.sqlai.core.ui.services.NotificationType;
+import com.sqlai.harness.tools.EditorBridge;
+import com.sqlai.harness.tools.ScriptReview;
+import com.sqlai.harness.ui.AgentViewController;
 
 import eu.mihosoft.monacofx.MonacoFX;
 import javafx.application.Platform;
@@ -88,7 +97,25 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.geometry.Insets;
 
-public class WorkspaceController {
+public class WorkspaceController implements AutoCloseable {
+	private final ConnectionScope connections = new ConnectionScope();
+	private volatile boolean closed;
+
+	@Override
+	public void close() {
+		if (closed) return;
+		closed = true;
+		if (agentViewController != null) agentViewController.shutdown();
+		if (sidebarViewController != null) sidebarViewController.shutdown();
+		tableTabPane.getTabs().clear();
+		if (terminalManagerPane != null) terminalManagerPane.closeAll();
+		session.shutdownNow();
+		transactionManager.shutdown();
+		workers.shutdownNow();
+		connections.close();
+		autoSaveExecutor.close();
+	}
+
 
 	@FXML
 	private TabPane navigatorPane;
@@ -119,7 +146,7 @@ public class WorkspaceController {
 
 	@FXML
 	private CheckMenuItem logTabMenuItem;
-	
+
 	@FXML
 	private CheckMenuItem autoCommitMenuItem;
 
@@ -151,15 +178,22 @@ public class WorkspaceController {
 	private SidebarController sidebarViewController;
 
 	@FXML
+	private Node agentView;
+
+	@FXML
+	private AgentViewController agentViewController;
+
+	@FXML
 	private HBox editorActions;
-	
+
+	private final ExecutorService session = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
 	private final TransactionManager transactionManager = new TransactionManager();
 
 	private final ExecutorService workers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().factory());
 	private TerminalManagerPane terminalManagerPane;
 
 	private static final String RESULT_TAB_KEY = "__query_result__";
-	
+
 	private final SplitPane sqlEditorSplitPane = new SplitPane();
 	private final TabPane scriptTabPane = new TabPane();
 	private final TabPane resultTabPane = new TabPane();
@@ -210,6 +244,13 @@ public class WorkspaceController {
 		sqlEditorSplitPane.setOrientation(Orientation.VERTICAL);
 		sqlEditorSplitPane.getItems().add(scriptTabPane);
 		sqlEditorTab.setContent(sqlEditorSplitPane);
+		tableTabPane.getTabs().addListener((ListChangeListener<Tab>) change -> {
+			while (change.next()) {
+				for (Tab tab : change.getRemoved()) {
+					if (tab.getContent() instanceof TableViewComponent viewer) viewer.close();
+				}
+			}
+		});
 		tableTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
 		tableViewTab.setContent(tableTabPane);
 		runButton.setOnAction(e -> {
@@ -252,7 +293,7 @@ public class WorkspaceController {
 
 		setupTerminal();
 	}
-	
+
 	@FXML
 	private void handleOpenSqlScript() {
 
@@ -266,7 +307,7 @@ public class WorkspaceController {
 	            "*.sql"
 	        )
 	    );
-	   
+
 	    File selectedFile = fileChooser.showOpenDialog(
 	        editorPane.getScene().getWindow()
 	    );
@@ -275,7 +316,7 @@ public class WorkspaceController {
 	        openScriptFile(selectedFile);
 	    }
 	}
-	
+
 	@FXML
 	private void handleSaveSqlScript() {
 
@@ -308,7 +349,7 @@ public class WorkspaceController {
 
 	    saveImmediately(path, content);
 	}
-	
+
 	@FXML
 	private void handleSaveAsSqlScript() {
 
@@ -381,43 +422,44 @@ public class WorkspaceController {
 	        );
 	    }
 	}
-	
+
 	@FXML
 	private void handleExit() {
+	    close();
 	    Platform.exit();
 	}
-	
-	
+
+
 	@FXML
 	private void handleUndo() {
 	    executeEditorCommand("undo");
 	}
 
-	
+
 	@FXML
 	private void handleRedo() {
 	    executeEditorCommand("redo");
 	}
 
-	
+
 	@FXML
 	private void handleCut() {
 	    executeEditorCommand("editor.action.clipboardCutAction");
 	}
 
-	
+
 	@FXML
 	private void handleCopy() {
 	    executeEditorCommand("editor.action.clipboardCopyAction");
 	}
 
-	
+
 	@FXML
 	private void handlePaste() {
 	    executeEditorCommand("editor.action.clipboardPasteAction");
 	}
 
-	
+
 	private void executeEditorCommand(String command) {
 	    Tab selectedTab = scriptTabPane.getSelectionModel().getSelectedItem();
 
@@ -432,7 +474,7 @@ public class WorkspaceController {
 
 	    monacoFX.getWebEngine().executeScript(script);
 	}
-	
+
 	@FXML
 	private void handleDelete() {
 
@@ -457,8 +499,8 @@ public class WorkspaceController {
 
 	    monacoFX.getWebEngine().executeScript(script);
 	}
-	
-	
+
+
 	@FXML
 	private void handleFind() {
 
@@ -480,7 +522,7 @@ public class WorkspaceController {
 
 	    monacoFX.getWebEngine().executeScript(script);
 	}
-	
+
 	@FXML
 	private void handlePreferences() {
 
@@ -494,14 +536,14 @@ public class WorkspaceController {
 	            ButtonType.CANCEL
 	    );
 
-	  
+
 	    GridPane grid = new GridPane();
 
 	    grid.setHgap(15);
 	    grid.setVgap(15);
 	    grid.setPadding(new Insets(20));
 
-	   
+
 	    Label themeLabel = new Label("Editor Theme:");
 
 	    ComboBox<String> themeComboBox = new ComboBox<>();
@@ -513,13 +555,13 @@ public class WorkspaceController {
 
 	    themeComboBox.setValue("Dark");
 
-	 
+
 	    Label fontLabel = new Label("Font Size:");
 
 	    Spinner<Integer> fontSizeSpinner =
 	            new Spinner<>(8, 30, 14);
 
-	    
+
 	    grid.add(themeLabel, 0, 0);
 	    grid.add(themeComboBox, 1, 0);
 
@@ -530,19 +572,19 @@ public class WorkspaceController {
 
 	    dialog.showAndWait();
 	}
-	
+
 	@FXML
 	private void handleHome() throws IOException {
-	    // Charger la véritable page d'accueil
+
 	    FXMLLoader loader = new FXMLLoader(
 	        getClass().getResource("/fxml/connection-view.fxml")
 	    );
 	    Parent homeRoot = loader.load();
 
-	    // Récupérer la fenêtre actuelle
 	    Stage stage = (Stage) editorPane.getScene().getWindow();
 
-	    // Afficher la page d'accueil dans cette même fenêtre
+	    close();
+	    stage.setOnHidden(null);
 	    stage.setScene(new Scene(
 	        homeRoot,
 	        stage.getWidth(),
@@ -552,7 +594,7 @@ public class WorkspaceController {
 	    stage.setTitle("SQL AI");
 	    stage.setMaximized(true);
 	}
-	
+
 	@FXML
 	private void handleExportCsv() {
 
@@ -573,7 +615,7 @@ public class WorkspaceController {
 
 	    tableView.exportAsCsv();
 	}
-	
+
 	@FXML
 	private void handleLimitRows() {
 
@@ -623,78 +665,62 @@ public class WorkspaceController {
 	        );
 	    }
 	}
-    
+
+	@FunctionalInterface
+	private interface SessionAction {
+		void run() throws SQLException;
+	}
+
+	private void runSessionAction(SessionAction action, String success, String failure) {
+		session.execute(() -> {
+			try {
+				action.run();
+				if (!closed) AlertNotificationService.getInstance().show(SQL, NotificationType.SUCCESS, success);
+			} catch (SQLException ex) {
+				Platform.runLater(() -> {
+					if (closed) return;
+					autoCommitMenuItem.setSelected(transactionManager.isAutoCommit());
+					AlertNotificationService.getInstance().show(SQL, NotificationType.ERROR, failure, ex);
+				});
+			}
+		});
+	}
+
 	@FXML
 	private void handleAutoCommit() {
-
-	    boolean enabled = autoCommitMenuItem.isSelected();
-
-	    try {
-	        transactionManager.setAutoCommit(enabled);
-
-	        AlertNotificationService.getInstance().show(
-	                NotificationType.SUCCESS,
-	                enabled
-	                    ? "Auto-Commit enabled"
-	                    : "Auto-Commit disabled"
-	        );
-
-	    } catch (SQLException ex) {
-
-	        autoCommitMenuItem.setSelected(
-	                transactionManager.isAutoCommit()
-	        );
-
-	        AlertNotificationService.getInstance().show(
-	                NotificationType.ERROR,
-	                "Unable to change Auto-Commit",
-	                ex
-	        );
-	    }
+		boolean enabled = autoCommitMenuItem.isSelected();
+		runSessionAction(() -> transactionManager.setAutoCommit(enabled),
+				enabled ? "Auto-Commit enabled" : "Auto-Commit disabled", "Unable to change Auto-Commit");
 	}
-	
+
 	@FXML
 	private void handleCommit() {
-
-	    try {
-	        transactionManager.commit();
-
-	        AlertNotificationService.getInstance().show(
-	                NotificationType.SUCCESS,
-	                "Transaction committed successfully"
-	        );
-
-	    } catch (SQLException ex) {
-
-	        AlertNotificationService.getInstance().show(
-	                NotificationType.ERROR,
-	                "Commit failed",
-	                ex
-	        );
-	    }
+		runSessionAction(transactionManager::commit, "Transaction committed successfully", "Commit failed");
 	}
-	
+
 	@FXML
 	private void handleRollback() {
-
-	    try {
-	        transactionManager.rollback();
-
-	        AlertNotificationService.getInstance().show(
-	                NotificationType.SUCCESS,
-	                "Transaction rolled back successfully"
-	        );
-
-	    } catch (SQLException ex) {
-
-	        AlertNotificationService.getInstance().show(
-	                NotificationType.ERROR,
-	                "Rollback failed",
-	                ex
-	        );
-	    }
+		runSessionAction(transactionManager::rollback, "Transaction rolled back successfully", "Rollback failed");
 	}
-	
+
+	@FXML
+	private void handleReconnect() {
+		if (project == null) {
+			AlertNotificationService.getInstance().show(NotificationType.WARNING, "Open a project first.");
+			return;
+		}
+		var provider = DatabaseRegistry.getByDisplayName(project.getDbType()).orElse(null);
+		if (provider == null) {
+			AlertNotificationService.getInstance().show(NotificationType.ERROR, "Database provider not found.");
+			return;
+		}
+		var config = buildConfig();
+		runSessionAction(() -> {
+			transactionManager.reconnect(provider, config);
+			Platform.runLater(this::refreshCompletionMetadata);
+		}, "SQL session reconnected", "Unable to reconnect");
+	}
+
 	@FXML
 	private void handleServerStatus() {
 
@@ -750,7 +776,7 @@ public class WorkspaceController {
 	        }
 	    });
 	}
-	
+
 	@FXML
 	private void handleConnectToDB() {
 
@@ -814,7 +840,7 @@ public class WorkspaceController {
 	        }
 	    });
 	}
-	
+
 	@FXML
 	private void handleAbout() {
 
@@ -840,7 +866,7 @@ public class WorkspaceController {
 
 	    aboutDialog.showAndWait();
 	}
-	
+
 	public void initProject(String projectName) {
 		if (projectName == null || projectName.isBlank()) {
 			return;
@@ -858,6 +884,66 @@ public class WorkspaceController {
 			sidebarViewController.setOnTableSelected(this::openTableTab);
 			sidebarViewController.initProject(project);
 		}
+		if (agentViewController != null) {
+			agentViewController.setProjectContext(project, buildConfig(), createEditorBridge());
+		}
+	}
+
+	private ScriptReview review;
+
+	private EditorBridge createEditorBridge() {
+		if (project.getDirectoryPath() == null) {
+			review = null;
+			return null;
+		}
+		review = new ScriptReview(project.getDirectoryPath().toAbsolutePath().normalize(),
+				() -> Platform.runLater(this::refreshProposals));
+		return new WorkspaceEditorBridge(scriptTabPane, this::openResultTab, directory -> {
+			if (sidebarViewController != null) {
+				sidebarViewController.refreshScripts(directory.toFile());
+			}
+		}, review, path -> openScriptFile(path.toFile()), pendingSaves::containsKey);
+	}
+
+	private void refreshProposals() {
+		agentViewController.refreshProposals();
+		for (Tab tab : List.copyOf(scriptTabPane.getTabs())) {
+			if (!(tab.getUserData() instanceof Path path)) {
+				continue;
+			}
+			var change = review.find(path);
+			if (tab.getContent() instanceof ScriptDiff diff) {
+				if (change == null) {
+					WorkspaceEditorBridge.closeTab(scriptTabPane, tab);
+					if (Files.exists(path)) {
+						openScriptFile(path.toFile());
+					}
+				} else if (diff.change() != change) {
+					diff.show(change);
+				}
+			} else if (change != null) {
+				showDiff(tab, change);
+			}
+		}
+	}
+
+	private void showDiff(Tab tab, ScriptReview.Change change) {
+		if (tab.getContent() instanceof ScriptDiff) {
+			return;
+		}
+		if (tab.getContent() instanceof MonacoFX fx) {
+			if (pendingSaves.containsKey(change.path()) ||
+					!WorkspaceEditorBridge.sameText(fx.getEditor().getDocument().getText(), change.original())) {
+				AlertNotificationService.getInstance().show(NotificationType.ERROR, "Save your current edits before comparing " + change.name());
+				return;
+			}
+			tab.setOnCloseRequest(null);
+			if (tab.getOnClosed() != null) {
+				tab.getOnClosed().handle(new Event(Tab.CLOSED_EVENT));
+				tab.setOnClosed(null);
+			}
+		}
+		tab.setContent(new ScriptDiff(change));
 	}
 
 	private void registerTabVisibility(TabPane pane, Tab tab, CheckMenuItem menuItem) {
@@ -869,6 +955,9 @@ public class WorkspaceController {
 	public void setProject(Project project) {
 	    transactionManager.close();
 		this.project = project;
+		if (project != null) {
+			PROJECT.info("Workspace opened", project.getName() + " - " + project.getDbType());
+		}
 		refreshCompletionMetadata();
 	}
 
@@ -880,88 +969,60 @@ public class WorkspaceController {
 		runScript(statement, precedingUseDb, true);
 	}
 
-	private void runScript(String script, String precedingUseDb,
-	        boolean useDefaultDb) {
+	private void runScript(String script, String precedingUseDb, boolean useDefaultDb) {
+		if (closed || project == null || script == null || script.isBlank()) {
+			return;
+		}
 
-	    if (project == null || script == null || script.isBlank()) {
-	        return;
-	    }
+		var provider = DatabaseRegistry.getByDisplayName(project.getDbType()).orElse(null);
+		if (provider == null) {
+			return;
+		}
 
-	    var provider = DatabaseRegistry.getByDisplayName(
-	            project.getDbType()).orElse(null);
+		ConnectionConfig config = buildConfig();
+		String dbToUse = (precedingUseDb != null && !precedingUseDb.isBlank())
+				? precedingUseDb
+				: project.getDatabaseName();
 
-	    if (provider == null) {
-	        return;
-	    }
-
-	    ConnectionConfig config = buildConfig();
-
-	    String dbToUse = (precedingUseDb != null && !precedingUseDb.isBlank())
-	            ? precedingUseDb
-	            : project.getDatabaseName();
-
-	    Thread thread = new Thread(() -> {
-
-	        try {
-	            synchronized (transactionManager) {
-
-	                Connection connection =
-	                        transactionManager.getConnection(provider, config);
-
-	                try (Statement jdbcStatement = connection.createStatement()) {
-
-	                    if (useDefaultDb && dbToUse != null
-	                            && !dbToUse.isBlank()) {
-	                        jdbcStatement.execute("USE " + dbToUse + ";");
-	                    }
-
-	                    long startTime = System.currentTimeMillis();
-	                    long queryStart = System.currentTimeMillis();
-
-	                    boolean hasResultSet = jdbcStatement.execute(script);
-
-	                    long queryTime = System.currentTimeMillis() - queryStart;
-
-	                    QueryResult lastResult = null;
-
-	                    while (hasResultSet
-	                            || jdbcStatement.getUpdateCount() != -1) {
-
-	                        if (hasResultSet) {
-	                            try (ResultSet rs = jdbcStatement.getResultSet()) {
-	                                lastResult = TableDataService.readResultSet(
-	                                        rs, Set.of(), queryTime, startTime);
-	                            }
-	                        }
-
-	                        hasResultSet = jdbcStatement.getMoreResults();
-	                    }
-
-	                    QueryResult resultToShow = lastResult;
-
-	                    Platform.runLater(() -> {
-	                        refreshCompletionMetadata();
-
-	                        if (resultToShow != null) {
-	                            openResultTab(resultToShow);
-	                        }
-	                    });
-	                }
-	            }
-
-	        } catch (SQLException ex) {
-
-	            AlertNotificationService.getInstance().show(
-	                    NotificationType.ERROR,
-	                    ex.getMessage(),
-	                    ex
-	            );
-	        }
-
-	    }, "sql-run-thread");
-
-	    thread.setDaemon(true);
-	    thread.start();
+		session.execute(() -> {
+			SQL.info("Executing SQL", provider.getDisplayName());
+			try (Statement jdbcStatement = transactionManager.getConnection(provider, config).createStatement()) {
+				if (useDefaultDb && dbToUse != null && !dbToUse.isBlank()) {
+					provider.selectDatabase(jdbcStatement.getConnection(), dbToUse);
+				}
+				long startTime = System.currentTimeMillis();
+				long queryStart = System.currentTimeMillis();
+				boolean hasResultSet = jdbcStatement.execute(script);
+				long queryTime = System.currentTimeMillis() - queryStart;
+				long affected = 0;
+				long returned = 0;
+				QueryResult lastResult = null;
+				while (hasResultSet || jdbcStatement.getUpdateCount() != -1) {
+					if (hasResultSet) {
+						try (ResultSet rs = jdbcStatement.getResultSet()) {
+							lastResult = TableDataService.readResultSet(rs, Set.of(), queryTime, startTime);
+							returned += lastResult.rows().size();
+						}
+					} else {
+						affected += jdbcStatement.getUpdateCount();
+					}
+					hasResultSet = jdbcStatement.getMoreResults();
+				}
+				SQL.success("SQL execution completed", provider.getDisplayName() + " - " + returned + " rows returned - "
+						+ affected + " rows affected - " + (System.currentTimeMillis() - startTime) + " ms");
+				QueryResult resultToShow = lastResult;
+				Platform.runLater(() -> {
+					if (closed) return;
+					refreshCompletionMetadata();
+					if (resultToShow != null) {
+						openResultTab(resultToShow);
+					}
+				});
+			} catch (SQLException ex) {
+				if (closed) return;
+				AlertNotificationService.getInstance().showFailure(SQL, "SQL execution failed", ex.getMessage(), ex);
+			}
+		});
 	}
 
 	private ConnectionConfig buildConfig() {
@@ -972,6 +1033,7 @@ public class WorkspaceController {
 	}
 
 	public void refreshCompletionMetadata() {
+		if (closed) return;
 		if (project == null) {
 			return;
 		}
@@ -981,13 +1043,15 @@ public class WorkspaceController {
 		}
 		ConnectionConfig config = buildConfig();
 
-		Thread thread = new Thread(() -> {
-			try (Connection connection = provider.createConnection(config)) {
-				MetadataRepository repo = provider.getMetadataRepository(connection);
+		workers.execute(() -> {
+			try (var lease = connections.track(provider.createConnection(config))) {
+				MetadataRepository repo = provider.getMetadataRepository(lease.connection());
 				Map<String, List<String>> schema = repo.getCompletionSchema();
 				Map<String, List<String>> databases = repo.getCompletionDatabases();
 
+				SCHEMA.success("Completion metadata refreshed", schema.size() + " objects - " + databases.size() + " namespaces");
 				Platform.runLater(() -> {
+					if (closed) return;
 					cachedSchema = schema;
 					cachedDatabases = databases;
 					for (SqlCompletionProvider cp : completionProviders) {
@@ -996,14 +1060,14 @@ public class WorkspaceController {
 					}
 				});
 			} catch (SQLException ex) {
-				AlertNotificationService.getInstance().show(NotificationType.ERROR, ex.getMessage(), ex);
+				if (closed) return;
+				AlertNotificationService.getInstance().showFailure(SCHEMA, "Could not load completion metadata", ex.getMessage(), ex);
 			}
-		}, "sql-metadata-thread");
-		thread.setDaemon(true);
-		thread.start();
+		});
 	}
 
 	public void openTableTab(Table table) {
+		if (closed) return;
 		if (table == null || table.name() == null || table.name().isBlank()) {
 			return;
 		}
@@ -1112,7 +1176,7 @@ public class WorkspaceController {
 	}
 
 	public void openScriptFile(File file) {
-		if (file == null || !file.isFile()) {
+		if (file == null) {
 			return;
 		}
 
@@ -1122,8 +1186,15 @@ public class WorkspaceController {
 		}
 
 		Path path = file.toPath().toAbsolutePath().normalize();
+		var change = review == null ? null : review.find(path);
+		if (change == null && !file.isFile()) {
+			return;
+		}
 		for (Tab existingTab : scriptTabPane.getTabs()) {
 			if (path.equals(existingTab.getUserData())) {
+				if (change != null) {
+					showDiff(existingTab, change);
+				}
 				scriptTabPane.getSelectionModel().select(existingTab);
 				TabPane containingPane = findContainingPane(sqlEditorTab);
 				if (containingPane != null) {
@@ -1160,19 +1231,30 @@ public class WorkspaceController {
 			containingPane.getSelectionModel().select(sqlEditorTab);
 		}
 
+		if (change != null) {
+			showDiff(tab, change);
+			return;
+		}
 		CompletableFuture.supplyAsync(() -> {
 			try {
 				if (Files.exists(path)) {
 					return Files.readString(path, StandardCharsets.UTF_8);
 				}
-			} catch (IOException ignored) {
+			} catch (IOException error) {
+				FILE.error("Could not read " + path.getFileName(), error);
+				return null;
 			}
 			return "";
 		}).thenAcceptAsync(content -> {
-			if (!scriptTabPane.getTabs().contains(tab)) {
+			if (!scriptTabPane.getTabs().contains(tab) || tab.getContent() != placeholder) {
 				return;
 			}
 
+			if (content == null) {
+				scriptTabPane.getTabs().remove(tab);
+				return;
+			}
+			FILE.info("SQL script opened", path.getFileName().toString());
 			MonacoFX monacoFX = new MonacoFX();
 			monacoFX.getEditor().setCurrentLanguage("sql");
 
@@ -1221,18 +1303,19 @@ public class WorkspaceController {
 		}, Platform::runLater);
 	}
 
-	private void scheduleAutoSave(Path path, String text) {
-		ScheduledFuture<?> existing = pendingSaves.get(path);
+	private void cancelPendingSave(Path path) {
+		ScheduledFuture<?> existing = pendingSaves.remove(path);
 		if (existing != null) {
 			existing.cancel(false);
 		}
+	}
+
+	private void scheduleAutoSave(Path path, String text) {
+		if (closed) return;
+		cancelPendingSave(path);
 		ScheduledFuture<?> task = autoSaveExecutor.schedule(() -> {
 			try {
-				if (path.getParent() != null && !Files.exists(path.getParent())) {
-					Files.createDirectories(path.getParent());
-				}
-				Files.writeString(path, text, StandardCharsets.UTF_8);
-			} catch (IOException ignored) {
+				saveScript(path, text, false);
 			} finally {
 				pendingSaves.remove(path);
 			}
@@ -1241,19 +1324,23 @@ public class WorkspaceController {
 	}
 
 	private void saveImmediately(Path path, String text) {
-		ScheduledFuture<?> existing = pendingSaves.remove(path);
-		if (existing != null) {
-			existing.cancel(false);
-		}
-		autoSaveExecutor.execute(() -> {
-			try {
-				if (path.getParent() != null && !Files.exists(path.getParent())) {
-					Files.createDirectories(path.getParent());
-				}
-				Files.writeString(path, text, StandardCharsets.UTF_8);
-			} catch (IOException ignored) {
+		if (closed) return;
+		cancelPendingSave(path);
+		autoSaveExecutor.execute(() -> saveScript(path, text, true));
+	}
+
+	private void saveScript(Path path, String text, boolean closing) {
+		try {
+			if (path.getParent() != null) {
+				Files.createDirectories(path.getParent());
 			}
-		});
+			Files.writeString(path, text, StandardCharsets.UTF_8);
+			if (closing) {
+				FILE.success("Script saved on close", path.getFileName().toString());
+			}
+		} catch (IOException failure) {
+			FILE.error("Could not save " + path.getFileName(), failure);
+		}
 	}
 
 	private void setupKeyShortcuts(Scene scene) {

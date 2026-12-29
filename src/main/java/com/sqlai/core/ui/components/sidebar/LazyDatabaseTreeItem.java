@@ -1,5 +1,7 @@
 package com.sqlai.core.ui.components.sidebar;
 
+import static com.sqlai.core.logging.LogCategory.SCHEMA;
+
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -35,7 +37,7 @@ public class LazyDatabaseTreeItem extends TreeItem<DatabaseTreeNode> {
     }
 
     public synchronized CompletableFuture<Void> ensureLoaded() {
-        if (childrenLoader == null || (loaded && loadFuture == null)) {
+        if (childrenLoader == null || (executor != null && executor.isShutdown()) || (loaded && loadFuture == null)) {
             return CompletableFuture.completedFuture(null);
         }
         if (loadFuture != null) {
@@ -56,6 +58,7 @@ public class LazyDatabaseTreeItem extends TreeItem<DatabaseTreeNode> {
                         loadFuture.complete(null);
                     });
                 } catch (Exception e) {
+                    SCHEMA.error("Could not expand the database tree", e);
                     Platform.runLater(() -> {
                         super.getChildren().setAll(
                                 new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Error: " + e.getMessage()))
@@ -73,6 +76,7 @@ public class LazyDatabaseTreeItem extends TreeItem<DatabaseTreeNode> {
                 }
                 loadFuture.complete(null);
             } catch (Exception e) {
+                SCHEMA.error("Could not expand the database tree", e);
                 super.getChildren().setAll(
                         new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Error: " + e.getMessage()))
                 );

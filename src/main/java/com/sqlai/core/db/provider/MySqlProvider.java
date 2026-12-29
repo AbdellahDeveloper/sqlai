@@ -1,5 +1,7 @@
 package com.sqlai.core.db.provider;
 
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -17,7 +19,27 @@ import com.sqlai.core.ui.services.NotificationType;
 
 public class MySqlProvider implements DatabaseProvider {
 
+    @Override
+    public void shutdown() {
+        com.mysql.cj.jdbc.AbandonedConnectionCleanupThread.checkedShutdown();
+    }
+
     private final IDatabaseExceptionHandler exceptionHandler = new MySqlDatabaseExceptionHandler();
+
+    @Override
+    public String readOnlyTransactionSql() {
+        return "START TRANSACTION READ ONLY";
+    }
+
+    @Override
+    public boolean commitsDdlImmediately() {
+        return true;
+    }
+
+    @Override
+    public void selectDatabase(Connection connection, String name) throws SQLException {
+        connection.setCatalog(name);
+    }
 
     @Override
     public String getId() {
@@ -116,7 +138,7 @@ public class MySqlProvider implements DatabaseProvider {
         long startTime = System.currentTimeMillis();
         try (Connection connection = createConnection(config)) {
             long latency = System.currentTimeMillis() - startTime;
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(CONNECTION,
                 NotificationType.SUCCESS,
                 "Successfully connected to MySQL database in " + latency + " ms."
             );

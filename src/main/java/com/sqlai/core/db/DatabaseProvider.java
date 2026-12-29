@@ -1,5 +1,7 @@
 package com.sqlai.core.db;
 
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -18,6 +20,31 @@ public interface DatabaseProvider {
     String getConnectionStringTemplate();
 
     Connection createConnection(ConnectionConfig config) throws SQLException;
+
+    default void shutdown() {}
+
+    String readOnlyTransactionSql();
+
+    boolean commitsDdlImmediately();
+
+    void selectDatabase(Connection connection, String name) throws SQLException;
+
+    default Connection openDatabase(ConnectionConfig config, String database, boolean script) throws SQLException {
+        Connection connection = script ? createScriptConnection(config) : createConnection(config);
+        try {
+            if (database != null && !database.isBlank() && !database.equals(connection.getCatalog())) {
+                selectDatabase(connection, database);
+            }
+            return connection;
+        } catch (SQLException | RuntimeException e) {
+            connection.close();
+            throw e;
+        }
+    }
+
+    default String explainSql(String sql) {
+        return "EXPLAIN " + sql;
+    }
 
     default Connection createScriptConnection(ConnectionConfig config) throws SQLException {
         return createConnection(config);
@@ -42,7 +69,7 @@ public interface DatabaseProvider {
         long startTime = System.currentTimeMillis();
         try (Connection connection = createConnection(config)) {
             long latency = System.currentTimeMillis() - startTime;
-            AlertNotificationService.getInstance().show(
+            AlertNotificationService.getInstance().show(CONNECTION,
                 NotificationType.SUCCESS,
                 "Connected to " + getDisplayName() + " successfully in " + latency + " ms."
             );

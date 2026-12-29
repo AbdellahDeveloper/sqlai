@@ -1,5 +1,10 @@
 package com.sqlai.core.ui.components.sidebar;
 
+import com.sqlai.core.db.ConnectionScope;
+import static com.sqlai.core.logging.LogCategory.FILE;
+import static com.sqlai.core.logging.LogCategory.SCHEMA;
+import static com.sqlai.core.logging.LogCategory.CONNECTION;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -136,6 +141,7 @@ public class SidebarController {
     private boolean dbExpanded = true;
     private boolean scriptsExpanded = true;
 
+    private final ConnectionScope connections = new ConnectionScope();
     private final ExecutorService backgroundExecutor = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "sidebar-metadata-worker");
         t.setDaemon(true);
@@ -518,7 +524,7 @@ public class SidebarController {
 
         Path projectDir = project.getDirectoryPath();
         if (projectDir != null) {
-            setProjectScriptsPath(projectDir.resolve("scripts"));
+            setProjectScriptsPath(com.sqlai.core.project.resolver.ProjectPathResolver.scriptsDirectory(projectDir));
         }
 
         String dbType = project.getDbType();
@@ -543,15 +549,17 @@ public class SidebarController {
 
             CompletableFuture.supplyAsync(() -> {
                 try {
-                    Connection conn = provider.createConnection(config);
-                    return MetadataRepository.forProvider(provider, conn);
+                    Connection conn = connections.track(provider.createConnection(config)).connection();
+                    var repository = MetadataRepository.forProvider(provider, conn);
+                    CONNECTION.success("Connected to " + provider.getDisplayName(), project.getName());
+                    return repository;
                 } catch (Exception e) {
+                    CONNECTION.error("Could not open the database explorer", e);
                     return null;
                 }
-            }).thenAcceptAsync(repo -> {
-                if (repo != null) {
-                    this.databaseProvider = provider;
-                    setMetadataRepository(repo, project.getDatabaseName());
+            }, backgroundExecutor).thenAcceptAsync(repo -> {
+                if (repo != null && !backgroundExecutor.isShutdown()) {
+                    setMetadataRepository(provider, repo, project.getDatabaseName());
                 }
             }, Platform::runLater);
         }
@@ -845,6 +853,7 @@ public class SidebarController {
             }
             scriptTreeView.setRoot(rootItem);
         } catch (IOException e) {
+            FILE.error("Could not load SQL Scripts", e);
             scriptTreeView.setRoot(null);
         }
     }
@@ -903,11 +912,13 @@ public class SidebarController {
                         Files.createDirectories(dir.toPath());
                     }
                     Files.createFile(newFile.toPath());
+                    FILE.success("Script created", newFile.getName());
                     refreshScripts(dir);
                     if (fileOpenHandler != null) {
                         fileOpenHandler.accept(newFile);
                     }
                 } catch (IOException e) {
+                    FILE.error("Could not create the script", e);
                     Alert alert = new Alert(Alert.AlertType.ERROR);
                     alert.setTitle("Error");
                     alert.setHeaderText("Failed to create file");
@@ -944,8 +955,10 @@ public class SidebarController {
                 }
                 try {
                     Files.createDirectories(newFolder.toPath());
+                    FILE.success("Folder created", newFolder.getName());
                     refreshScripts(dir);
                 } catch (IOException e) {
+                    FILE.error("Could not create the folder", e);
                     Alert alert = new Alert(Alert.AlertType.ERROR);
                     alert.setTitle("Error");
                     alert.setHeaderText("Failed to create folder");
@@ -980,8 +993,10 @@ public class SidebarController {
                 }
                 try {
                     Files.move(file.toPath(), target.toPath());
+                    FILE.success("Renamed script or folder", file.getName() + " → " + target.getName());
                     refreshScripts(target.getParentFile());
                 } catch (IOException e) {
+                    FILE.error("Could not rename the item", e);
                     Alert alert = new Alert(Alert.AlertType.ERROR);
                     alert.setTitle("Error");
                     alert.setHeaderText("Rename failed");
@@ -1011,8 +1026,10 @@ public class SidebarController {
                 } else {
                     Files.deleteIfExists(file.toPath());
                 }
+                FILE.info("Removed script or folder", file.getName());
                 refreshScripts(file.getParentFile());
             } catch (IOException e) {
+                FILE.error("Could not remove " + file.getName(), e);
                 Alert errorAlert = new Alert(Alert.AlertType.ERROR);
                 errorAlert.setTitle("Error");
                 errorAlert.setHeaderText("Delete failed");
@@ -1026,13 +1043,9 @@ public class SidebarController {
         if (!Files.exists(path))
             return;
         try (var stream = Files.walk(path)) {
-            stream.sorted(Comparator.reverseOrder())
-                    .forEach(p -> {
-                        try {
-                            Files.delete(p);
-                        } catch (IOException ignored) {
-                        }
-                    });
+            for (Path child : stream.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(child);
+            }
         }
     }
 
@@ -1220,6 +1233,7 @@ public class SidebarController {
                     schemas = metadataRepository.listSchemas(resolveDatabaseName(), false);
                 }
             } catch (SQLException e) {
+                SCHEMA.warning("Could not list schemas", "Using public as the default");
                 schemas = List.of();
             }
             if (schemas == null || schemas.isEmpty()) {
@@ -1250,6 +1264,7 @@ public class SidebarController {
             try {
                 tables = metadataRepository.listTables(null);
             } catch (SQLException ignored) {
+                SCHEMA.error("Could not list tables", e);
                 tables = List.of();
             }
         }
@@ -1446,6 +1461,7 @@ public class SidebarController {
             }
             details.add(columnsFolder);
         } catch (Exception e) {
+            SCHEMA.error("Could not load columns", e);
             details.add(
                     new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Columns: " + e.getMessage())));
         }
@@ -1460,6 +1476,7 @@ public class SidebarController {
             }
             details.add(fksFolder);
         } catch (Exception e) {
+            SCHEMA.error("Could not load foreign keys", e);
             details.add(new TreeItem<>(
                     DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Foreign Keys: " + e.getMessage())));
         }
@@ -1477,6 +1494,7 @@ public class SidebarController {
             }
             details.add(refsFolder);
         } catch (Exception e) {
+            SCHEMA.error("Could not load references", e);
             details.add(new TreeItem<>(
                     DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "References: " + e.getMessage())));
         }
@@ -1493,6 +1511,7 @@ public class SidebarController {
             }
             details.add(indexesFolder);
         } catch (Exception e) {
+            SCHEMA.error("Could not load indexes", e);
             details.add(
                     new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Indexes: " + e.getMessage())));
         }
@@ -1509,6 +1528,7 @@ public class SidebarController {
             }
             details.add(constraintsFolder);
         } catch (Exception e) {
+            SCHEMA.error("Could not load constraints", e);
             details.add(new TreeItem<>(
                     DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Constraints: " + e.getMessage())));
         }
@@ -1533,6 +1553,7 @@ public class SidebarController {
             }
             details.add(columnsFolder);
         } catch (Exception e) {
+            SCHEMA.error("Could not load columns", e);
             details.add(
                     new TreeItem<>(DatabaseTreeNode.of(DatabaseTreeNode.NodeType.ERROR, "Columns: " + e.getMessage())));
         }
@@ -1541,6 +1562,7 @@ public class SidebarController {
 
     public void shutdown() {
         backgroundExecutor.shutdownNow();
+        connections.close();
     }
 
     public void copySelectedScripts() {
@@ -1664,9 +1686,11 @@ public class SidebarController {
             } else {
                 Files.copy(source.toPath(), dest.toPath());
             }
+            FILE.success("Created a copy", dest.getName());
             refreshScripts(parent);
             return dest;
         } catch (IOException e) {
+            FILE.error("Could not duplicate " + source.getName(), e);
             return null;
         }
     }
@@ -1800,6 +1824,7 @@ public class SidebarController {
         }
 
         if (movedAny) {
+            FILE.info("Updated SQL Scripts", "Destination - " + targetDir.getName());
             refreshScripts(targetDir);
         }
         return movedAny;
@@ -1859,6 +1884,7 @@ public class SidebarController {
                 }
                 return true;
             } catch (IOException e) {
+                FILE.error("Could not transfer " + sourceFile.getName(), e);
                 return false;
             }
         }
@@ -1904,6 +1930,7 @@ public class SidebarController {
                 }
             }
         } catch (IOException e) {
+            FILE.error("Could not transfer " + sourceFile.getName(), e);
             return false;
         }
         return false;
@@ -1965,7 +1992,7 @@ public class SidebarController {
                 if (getItem() == null) {
                     return;
                 }
-                Dragboard db = startDragAndDrop(TransferMode.MOVE);
+                Dragboard db = startDragAndDrop(TransferMode.MOVE, TransferMode.LINK);
                 ClipboardContent content = new ClipboardContent();
                 content.putFiles(List.of(getItem()));
                 db.setContent(content);
