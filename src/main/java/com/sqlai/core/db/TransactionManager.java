@@ -7,6 +7,7 @@ import com.sqlai.core.db.dto.ConnectionConfig;
 
 public class TransactionManager {
 
+	
     private Connection connection;
     private DatabaseProvider provider;
 
@@ -26,6 +27,7 @@ public class TransactionManager {
             provider = newProvider;
             connection = provider.createScriptConnection(config);
 
+            
             connection.setAutoCommit(autoCommit);
         }
 
@@ -47,6 +49,7 @@ public class TransactionManager {
         connection.commit();
     }
 
+    
     public synchronized void rollback() throws SQLException {
         checkConnection();
         connection.rollback();
