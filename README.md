@@ -1,201 +1,225 @@
-# Éditeur SQL intelligent (Client JDBC)
+<p align="center">
+  <img src="src/main/resources/icons/sqlai-128.png" width="88" alt="Logo de SQLAI">
+</p>
 
-## Le concept
-Une application de desktop qui permet d'écrire, exécuter et comprendre des requêtes de base de données, avec un assistant IA (Agentic Harness) intégré qui aide à les créer et à les manipuler sécurisément.
+# SQLAI
 
-## Usage
+SQLAI est un client de bureau pour **MySQL et PostgreSQL**. Vous pouvez explorer un schéma, écrire et exécuter du SQL, puis consulter ou exporter les résultats. L’assistant IA peut aussi expliquer une requête ou proposer des changements dans vos scripts.
 
-```powershell
+[Installation](#installation) · [Première requête](#première-requête) · [Exploration des données](#exploration-des-données) · [Assistant IA](#assistant-ia) · [Développement](#développement)
+
+![Espace de travail de SQLAI avec le schéma à gauche, les ajouts proposés dans user_accounts.sql au centre et la conversation à droite](docs/images/atelier.png)
+
+*Dans cet exemple, l’assistant propose un fichier de création de comptes. L’éditeur affiche en vert les lignes à examiner.*
+
+## Installation
+
+### Version portable pour Windows x64
+
+Si une archive `SQLAI-windows-x64.zip` est disponible dans les [versions publiées](https://github.com/AbdellahDeveloper/sqlai/releases), extrayez tout son contenu, puis lancez `SQLAI\SQLAI.exe`. L’archive inclut Java.
+
+### Depuis les sources
+
+Installez un **JDK 26** et **Maven**. Vérifiez avec `mvn -version` que Maven utilise bien Java 26, puis lancez les commandes suivantes dans un terminal.
+
+```sh
+git clone https://github.com/AbdellahDeveloper/sqlai.git
+cd sqlai
 mvn compile exec:java
 ```
 
-## Version portable Windows x64
+Au premier démarrage, choisissez **Connect New Database**. Par la suite, vous pourrez rouvrir un projet depuis **Previous Projects**.
 
-La compilation Windows se lance uniquement à la demande.
+![Accueil de SQLAI avec deux exemples de projets locaux, Boutique et Catalogue](docs/images/projets.png)
 
-1. Dans **Actions → Windows ZIP → Run workflow**, choisissez la branche à distribuer, puis cliquez sur **Run workflow**.
-2. Une fois la compilation terminée, ouvrez son résumé et téléchargez `SQLAI-windows-x64.zip` dans **Artifacts**.
-3. Dans **Releases**, créez ou modifiez la release du même commit, joignez le ZIP tel quel et publiez la release.
+## Première requête
 
-Pour utiliser SQLAI, extrayez tout le dossier avant de lancer `SQLAI\SQLAI.exe`. Java est inclus.
+Si vous avez déjà une base, utilisez vos paramètres de connexion. Pour reproduire l’exemple ci-dessous, démarrez le service MySQL fourni dans le dépôt. Docker Compose est nécessaire uniquement pour cette démonstration.
 
-Pour créer la même archive en local avec le JDK 26 et Maven, lancez `./package-windows.ps1` dans PowerShell. Le résultat se trouve dans `target/windows`. Pour une nouvelle compilation, choisissez un dossier vide avec `-Destination target/windows-2`.
+```sh
+docker compose up -d mysql
+docker compose ps
+```
 
-## Ollama en local
+Attendez que le service MySQL indique `healthy`. À la première création du volume, [docker/init.sql](docker/init.sql) crée et remplit les tables de `sqlai_db`.
 
-1. Installez [Ollama](https://ollama.com/download) et lancez-le. Si le service est arrêté, utilisez `ollama serve`.
-2. Téléchargez un modèle avec `ollama pull qwen3:4b` ou vérifiez vos modèles avec `ollama list`.
-3. Dans **Agent settings → Models**, cliquez sur **Ollama**, puis sélectionnez le modèle importé dans la conversation.
+| Champ | MySQL de démonstration | PostgreSQL local |
+| --- | --- | --- |
+| Project Name | Boutique | Catalogue |
+| DB Type | MySQL | PostgreSQL |
+| Server Host | `localhost` | `localhost` |
+| Port | `3306` | `5432` |
+| Username | `sqlai` | `sqlai` |
+| Password | `sqlai` | `sqlai` |
 
-Par défaut, SQLAI utilise `http://localhost:11434` sans clé. Pour un autre serveur, sélectionnez le fournisseur Ollama et renseignez son URL avant l’import. Les modèles téléchargés fonctionnent hors ligne. La recherche web et les contrôles Cloudflare configurés restent des services distincts qui peuvent contacter Internet.
+Le service PostgreSQL se lance séparément avec `docker compose up -d postgres`. Il crée la base `sqlai_db` sans les tables de démonstration MySQL. Les identifiants du [fichier Compose](docker-compose.yml) sont destinés aux essais locaux.
 
-## Essai de l’assistant IA
+1. Dans **Connect New Database**, sélectionnez **Host** et renseignez les champs de la colonne MySQL.
+2. Cliquez sur **Test Connection**, puis sur **Submit**.
+3. Ouvrez **File → New SQL Script**, collez la requête suivante et appuyez sur **F5**.
 
-**DeepSeek V4.1 Flash - FreePI (Free)** est sélectionné au premier lancement, depuis les sources comme dans le ZIP Windows. Ce modèle intégré apparaît dans le sélecteur et dans **Agent settings → Models**. Un modèle personnel défini par défaut reste prioritaire. Le quota gratuit est partagé et peut être épuisé.
+<p align="center">
+  <img src="docs/images/connexion.png" width="570" alt="Formulaire de connexion au serveur MySQL local sur le port 3306">
+</p>
 
-FreePI reçoit les messages et les résultats des outils transmis au modèle. Cloudflare Clef Flash reçoit les requêtes SQL pour évaluer leur risque après un masquage partiel des valeurs. Utilisez des données de test sans informations confidentielles.
+### Combien de personnes travaillent dans chaque service ?
 
-Pour utiliser vos propres identifiants localement, configurez `FREEPI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` dans le fichier `.env` à la racine. Les identifiants Cloudflare personnels définis dans les paramètres restent prioritaires.
+```sql
+SELECT d.name AS service,
+       d.location AS ville,
+       COUNT(*) AS effectif,
+       SUM(e.salary) AS masse_salariale
+FROM sqlai_db.departments AS d
+JOIN sqlai_db.employees AS e ON e.department_id = d.id
+GROUP BY d.id, d.name, d.location
+ORDER BY masse_salariale DESC;
+```
 
-**Les identifiants de démonstration dans `src/main/resources/sqlai-demo.properties` sont lisibles dans les sources, le JAR et le ZIP Windows.** N’y placez aucune clé personnelle. Le profil facultatif `mvn -Pshared-demo clean package` remplace ces identifiants par ceux du fichier `.env` dans `target/demo/sqlai-shared-demo.jar`. Utilisez ce profil uniquement avec des clés destinées au partage.
+Avec les données initiales, vous obtenez **cinq lignes**. Le service Engineering arrive en tête avec deux salariés et une masse salariale de 177 000. La jointure interne exclut les services sans salarié.
 
-## Methode de Travail
-- Always pull before starting work
-- Create branch for any feature
-- Start working on the feature
-- Commit & Push to the branch
-- When finished, don't merge to the main branch! just create a pull request & i will review it and merge it
+![Résultat attendu de la requête avec les cinq services classés par masse salariale](docs/images/resultat.png)
 
-## Choix Technique
+Pour arrêter les services en conservant les données, exécutez `docker compose down` dans le dossier du dépôt.
 
-### UI
-- **JavaFX**: UI Library
-- **Ikonli (Font Awesome)**: Icon Library for JavaFX
-- **MonacoFX**: Code Editor (support syntax highlighting and autocompletion)
-- **TerminalFX**: Interactive terminal
+## Exploration des données
 
-### Logic
-- **LangChain4j**: Création de l'Agentic Harness
-- **HikariCP**: Création du Pool DB
-- **JUnit**: Unit Testing
+<table>
+<tr>
+<td width="36%"><img src="docs/images/navigateur.png" alt="Colonnes de la table books et dossiers de scripts dans Navigator"></td>
+<td valign="top">
 
----
+### Parcourir le schéma
 
-## Connection Wizard UI
-- Select for DB Type (MySQL (Default), PostgreSQL)
-- **(OR) Connections**:
-  - Connection String Input
-  - Connection Fields:
-    - Hostname
-    - Port
-    - Username
-    - Password (with no password option)
-- Test Connection
-- Submit / Cancel
+Dans **Navigator → Database**, développez une table pour consulter ses colonnes, ses clés étrangères, ses index et ses contraintes. Le filtre permet de retrouver une table ou une vue par son nom.
 
----
+### Organiser les scripts
 
-## Main UI
+Dans **SQL Scripts**, regroupez les fichiers par dossier. Vous pouvez garder plusieurs scripts ouverts dans l’éditeur et exécuter uniquement la sélection avec **Ctrl + Entrée**.
 
-### Topbar
-- **File**
-  - Open Script
-  - Save Script / Save As
-  - Exit
-- **Edit**
-  - Undo
-  - Redo
-  - Cut
-  - Copy
-  - Paste
-  - Delete
-  - Find
-  - Preferences (if needed)
-- **View**
-  - Home UI Option
-  - Panels (can be on/off)
-- **Query**
-  - Limit Rows
-  - Reconnect to the server
-  - Auto-Commit Transaction (True/False)
-  - Commit Transaction
-  - Rollback Transaction
-  - Export Result
-- **Database**
-  - Server Status
-  - Connect to DB
-- **Help**
-  - About
+Pour changer de base dans la session, choisissez **Database → Switch Database**.
 
-### Sidebar
-- **Databases**
-  - **Tables**
-    - Columns
-    - FKs
-    - Indexes
-    - Constraints
-    - Triggers
-  - **Views**
-  - **SQL Scripts** (can be placed in Folders Tree)
+</td>
+</tr>
+</table>
 
-### Code Editor UI (MonacoFX)
-- Supports MySQL & PostgreSQL Syntax (Fully Extendable) with autocompletion
-- Can Run a section of the script or the entire script
+### Écrire et exécuter du SQL
 
-### Terminal (TerminalFX) & Log Tabs
-- Everything in the log is printed in the logs with ability to filter on them:
-  - From The Code Editor
-  - From Database Connection Status
-  - From Agent Harness
+L’éditeur suggère les noms des objets du schéma pendant la saisie. Après une modification de structure, utilisez **Database → Refresh Schema** pour actualiser les suggestions.
 
-### Table UI with CRUD Operations
-- Create, Read, Update & Delete operations
-- Top Bar of Icons for creating new row / new column, etc.
+![Suggestions de noms de tables pendant la saisie d’une clause FROM](docs/images/completion.png)
 
-### Full Agentic Harness Sidebar with LangChain4j
-- Two Execution Modes: Plan, Act
-- Create file: project.sqli in project folder
-  - Conversations Table schema:
-    - Created At, conversation_id, Title
-  - Messages Table Schema:
-    - id, Type(User, System, Assitant, Tool_Use), conversation_id(FK), Message, metadata:JSONB
-  - Models Table Schema:
-    - id, Model Name, model_id, api_url, api_key(encrypted)
-**Harness:** Tools, Context Management, Guardrails, Agent Loop, Human in the loop
-#### Tools
-- Fetch Tables
-- Fetch All SQL Files(names)
-- Fetch SQL File Content
-- Add SQL Code to Code Editor (Act)
-- Run SQL Queries (Act)
-- Run SQL File (Act)
-  - Rating SQL Query(Normal, Dangerous) - Clef(Cloudflare)
-- Write to File (Act)
+| Action | Raccourci Windows et Linux |
+| --- | --- |
+| Créer un script | `Ctrl + N` |
+| Enregistrer le script | `Ctrl + S` |
+| Exécuter le script | `F5` |
+| Exécuter la sélection | `Ctrl + Entrée` |
+| Arrêter la requête | `Maj + F5` |
+| Afficher le plan d’exécution | `Ctrl + Maj + E` |
+| Consulter l’historique | `Ctrl + Alt + H` |
 
-#### Context Management 
-- Compaction
+### Consulter et modifier une table
 
-#### Guardrails
-- Number of consecutive tool calls
+Ouvrez une table dans **Table View** pour filtrer les lignes, parcourir les pages ou modifier les cellules. Vérifiez les changements avant de cliquer sur **Save**. **Cancel** abandonne les modifications en attente. Les résultats affichés dans l’onglet **Result** de l’éditeur sont en lecture seule.
 
-#### Agent Loop
-Messages=[]
-- while True
-  - Request: Send Message to LLM
-    - Response: Tool Call or text Response
-      - If(token_consumed>10000) -> Summarize Conversation
----
+![Table produit ouverte dans la grille avec les commandes de filtrage, de pagination et d’export](docs/images/table.png)
 
-## Test Database (Docker)
+<details>
+<summary>Voir les modes Chart et Record avec les données de démonstration</summary>
 
-A ready-to-use MySQL database container is configured with sample tables (`departments`, `employees`, `customers`, `orders`, `order_items`), foreign keys, indexes, and seed data for testing the application.
+Dans **Chart**, choisissez une catégorie pour l’axe horizontal et une colonne numérique pour l’axe vertical. Cet exemple compare les effectifs par service.
 
-### Connection Credentials
+![Histogramme des effectifs des cinq services](docs/images/graphique.png)
 
-| Property | Value |
-|---|---|
-| **DB Type** | `MySQL` |
-| **Hostname** | `localhost` |
-| **Port** | `3306` |
-| **Database** | `sqlai_db` |
-| **Username** | `sqlai` *(or `root`)* |
-| **Password** | `sqlai` *(or `rootpassword` for root)* |
-| **Connection URL** | `mysql://localhost:3306/sqlai_db` |
+Dans **Record**, parcourez les lignes une par une pour lire le nom, le type et la valeur de chaque colonne.
 
-### How to Run
+![Fiche du service Engineering avec ses quatre champs](docs/images/fiche.png)
 
-- **Start the database** (in the background):
-  ```bash
-  docker compose up -d
-  ```
+</details>
 
-- **Stop the database**:
-  ```bash
-  docker compose down
-  ```
+### Exporter des résultats
 
-- **Reset database & re-seed data**:
-  ```bash
-  docker compose down -v
-  docker compose up -d
-  ```
+Dans **Export data**, choisissez **CSV** pour un tableur, **JSON** pour une application ou **SQL INSERT** pour obtenir des instructions d’insertion. Vérifiez les lignes chargées et les filtres actifs avant l’export.
+
+![Menu Export data ouvert sur les trois formats disponibles](docs/images/export.png)
+
+## Assistant IA
+
+Le menu **AI** permet de préparer une demande à partir de la sélection, d’une erreur SQL ou d’un plan d’exécution. Pour essayer l’assistant, sélectionnez la requête de démonstration, choisissez **AI → Explain Selected SQL** et complétez la demande.
+
+> Comment inclure les services sans salarié et afficher zéro pour leur effectif et leur masse salariale ?
+
+### Examiner les propositions
+
+Pour un fichier, examinez les lignes ajoutées ou supprimées dans l’éditeur. **Accept** applique la proposition au script et **Reject** l’écarte. L’exécution du SQL constitue une opération distincte.
+
+![Commandes pour accepter ou refuser la création de user_accounts.sql](docs/images/revision.png)
+
+Lorsqu’une action nécessite votre accord, vérifiez la base ciblée et la clause `WHERE` avant de répondre. Dans cet exemple, l’utilisateur refuse une suppression et l’assistant confirme son annulation.
+
+| Demande d’autorisation | Après le refus |
+| --- | --- |
+| ![Demande de validation d’une instruction DELETE avec les boutons Approve once et Reject](docs/images/approbation.png) | ![Conversation indiquant que la suppression a été refusée](docs/images/refus.png) |
+
+### Choisir un modèle
+
+Ouvrez **AI → Open AI Settings → Models**. Au premier lancement, SQLAI propose **DeepSeek V4.1 Flash via FreePI** avec un quota partagé. Si vous avez défini un modèle personnel par défaut, il reste prioritaire.
+
+![Liste des modèles et bouton d’import Ollama dans les paramètres de l’assistant](docs/images/modeles.png)
+
+Pour utiliser un modèle local, installez [Ollama](https://ollama.com/download), puis téléchargez un modèle.
+
+```sh
+ollama pull qwen3:4b
+ollama list
+```
+
+Si le service est arrêté, lancez `ollama serve` dans un autre terminal. Dans **Models**, cliquez sur **Ollama**, puis sélectionnez le modèle importé dans la conversation. Par défaut, SQLAI contacte `http://localhost:11434`.
+
+### Données transmises et identifiants
+
+Avec le modèle intégré, FreePI reçoit les messages et les résultats des outils transmis au modèle. Pour évaluer les risques, Cloudflare Clef Flash peut recevoir les requêtes SQL après un masquage partiel des valeurs. Utilisez des données de test sans informations confidentielles. Même avec Ollama, les contrôles de risque et la recherche web peuvent contacter des services externes.
+
+<details>
+<summary>Afficher les paramètres de contrôle SQL et de recherche web</summary>
+
+**SQL risk** permet de configurer le compte et le jeton Cloudflare.
+
+![Paramètres Cloudflare de contrôle des risques SQL](docs/images/risque.png)
+
+**Web search** permet de choisir le moteur de recherche. Relisez la demande avant de l’envoyer.
+
+![Sélection du moteur de recherche web dans les paramètres](docs/images/recherche.png)
+
+</details>
+
+Pour utiliser vos propres identifiants depuis les sources, créez un fichier `.env` à la racine du dépôt. Les paramètres Cloudflare personnels enregistrés dans l’interface restent prioritaires.
+
+```dotenv
+FREEPI_API_KEY=
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+```
+
+**Ne placez aucune clé personnelle dans `src/main/resources/sqlai-demo.properties`.** Son contenu est lisible dans les sources, le JAR et l’archive Windows. Le profil `mvn -Pshared-demo clean package` intègre les valeurs du fichier `.env` dans `target/demo/sqlai-shared-demo.jar`. Réservez cette commande à des identifiants destinés au partage.
+
+## Développement
+
+L’interface utilise JavaFX, MonacoFX pour l’éditeur et TerminalFX pour le terminal. Les pilotes JDBC assurent les connexions à MySQL et PostgreSQL. SQLAI conserve les projets localement avec SQLite et utilise LangChain4j pour l’assistant.
+
+| Répertoire | Contenu |
+| --- | --- |
+| [core/db](src/main/java/com/sqlai/core/db) | Connexions, métadonnées et transactions |
+| [core/project](src/main/java/com/sqlai/core/project) | Stockage local et gestion des projets |
+| [core/ui](src/main/java/com/sqlai/core/ui) | Contrôleurs, éditeur, explorateur et vues des données |
+| [harness](src/main/java/com/sqlai/harness) | Modèles, outils et autorisations de l’assistant |
+| [resources/fxml](src/main/resources/fxml) | Interfaces JavaFX |
+| [test](src/test) | Tests JUnit |
+
+### Lancer les tests
+
+```sh
+mvn clean test
+```
+
+Sous Linux sans écran, utilisez `xvfb-run -a mvn -B clean test` comme dans le [workflow CI](.github/workflows/ci.yml).
